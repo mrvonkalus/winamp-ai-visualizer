@@ -1,6 +1,8 @@
 // Vercel-style serverless function for AI skin/preset generation
 // Falls back to offline generation when no API key is present
 
+import { clientIpFromHeaders } from '../src/net/clientIp';
+
 interface SummonRequest {
   prompt: string;
 }
@@ -31,7 +33,7 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   try {
-    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown';
+    const ip = clientIpFromHeaders(req.headers);
     
     // Rate limit: 10 per minute per IP
     const now = Date.now();

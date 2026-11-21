@@ -1,0 +1,120 @@
+import { AudioEngine } from './audio/AudioEngine';
+import { PlayerUI } from './player/PlayerUI';
+import { Visualizer } from './viz/Visualizer';
+import { SummonerUI } from './summoner/SummonerUI';
+import type { SummonResult } from './summoner/schemas';
+import { offlineSummon } from './summoner/offline';
+
+class App {
+  private engine!: AudioEngine;
+  private player!: PlayerUI;
+  private visualizer!: Visualizer;
+  private summoner!: SummonerUI;
+
+  async init() {
+    // Initialize audio engine
+    this.engine = new AudioEngine();
+    await this.engine.init();
+
+    // Initialize UI components
+    const uiContainer = document.getElementById('ui-container')!;
+    const vizCanvas = document.getElementById('viz-canvas') as HTMLCanvasElement;
+
+    this.player = new PlayerUI();
+    this.player.init(uiContainer, this.engine);
+
+    this.visualizer = new Visualizer();
+    this.visualizer.init(vizCanvas, this.engine);
+
+    this.summoner = new SummonerUI();
+    this.summoner.init(uiContainer);
+
+    // Wire summoner to API
+    this.summoner.onSummon(async (prompt: string) => {
+      // Try API first (will fallback to offline if no endpoint)
+      try {
+        const response = await fetch('/api/summon', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt })
+        });
+
+        if (!response.ok) {
+          throw new Error('API request failed');
+        }
+
+        return await response.json();
+      } catch (err) {
+        console.warn('API failed, using offline generation:', err);
+        return offlineSummon(prompt);
+      }
+    });
+
+    // Handle summon results
+    this.summoner.on('summon', (result: SummonResult) => {
+      console.log('Applying summon result:', result);
+
+      // Apply skin
+      this.player.applySkin(result.skin);
+
+      // Apply preset with compile check
+      const success = this.visualizer.loadPreset(result.preset);
+      if (!success) {
+        console.error('Preset failed to compile, keeping previous');
+      }
+    });
+
+    // Handle export
+    this.summoner.on('export', () => {
+      const currentSkin = (this.player as any).currentSkin;
+      const currentPreset = (this.visualizer as any).currentPreset;
+
+      const data: SummonResult = {
+        skin: currentSkin,
+        preset: currentPreset
+      };
+
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `reanimamp-${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Handle import
+    this.summoner.on('import', (result: SummonResult) => {
+      console.log('Importing:', result);
+      this.player.applySkin(result.skin);
+      this.visualizer.loadPreset(result.preset);
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.key === ' ') {
+        e.preventDefault();
+        if (this.engine.isPlaying) {
+          this.engine.pause();
+        } else {
+          this.engine.play();
+        }
+      }
+    });
+
+    console.log('🎵 REANIMAMP initialized');
+    console.log('Controls:');
+    console.log('  - Space: Play/Pause');
+    console.log('  - P: Next preset');
+    console.log('  - A: Toggle auto-switch');
+    console.log('  - Drag and drop audio files to play');
+  }
+}
+
+// Start the app
+const app = new App();
+app.init().catch(err => {
+  console.error('Failed to initialize app:', err);
+});

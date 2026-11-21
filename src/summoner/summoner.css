@@ -1,0 +1,101 @@
+.summoner {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+}
+
+.summoner-content {
+  background: var(--skin-background);
+  border: 2px solid var(--skin-primary);
+  padding: 16px;
+  font-family: var(--skin-font);
+  color: var(--skin-text);
+  min-width: 400px;
+}
+
+.summoner-content h2 {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--skin-highlight);
+}
+
+.summoner-input {
+  width: 100%;
+  background: #000;
+  border: 1px solid var(--skin-primary);
+  color: var(--skin-text);
+  padding: 8px;
+  font-family: var(--skin-font);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.summoner-input:focus {
+  outline: none;
+  border-color: var(--skin-highlight);
+}
+
+.summoner-btn {
+  width: 100%;
+  background: var(--skin-primary);
+  border: none;
+  color: var(--skin-background);
+  padding: 10px;
+  cursor: pointer;
+  font-family: var(--skin-font);
+  font-size: 13px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+.summoner-btn:hover {
+  background: var(--skin-highlight);
+}
+
+.summoner-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.summoner-status {
+  text-align: center;
+  font-size: 11px;
+  min-height: 16px;
+  margin-bottom: 8px;
+}
+
+.summoner-status.loading {
+  color: var(--skin-text-alt);
+}
+
+.summoner-status.success {
+  color: var(--skin-highlight);
+}
+
+.summoner-status.error {
+  color: #ff0000;
+}
+
+.summoner-export {
+  display: flex;
+  gap: 8px;
+}
+
+.summoner-export button {
+  flex: 1;
+  background: var(--skin-background);
+  border: 1px solid var(--skin-primary);
+  color: var(--skin-text);
+  padding: 6px;
+  cursor: pointer;
+  font-family: var(--skin-font);
+  font-size: 10px;
+}
+
+.summoner-export button:hover {
+  background: var(--skin-primary);
+  color: var(--skin-background);
+}

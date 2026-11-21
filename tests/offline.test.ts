@@ -1,0 +1,39 @@
+import { describe, it, expect } from 'vitest';
+import { offlineSummon } from '../src/summoner/offline';
+import { validateSummonResult } from '../src/summoner/schemas';
+
+describe('offlineSummon', () => {
+  it('should generate valid result for any prompt', () => {
+    const result = offlineSummon('test prompt');
+    expect(validateSummonResult(result)).toBe(true);
+  });
+
+  it('should extract color keywords', () => {
+    const result = offlineSummon('red and blue waves');
+    expect(result.skin.palette.primary).toBe('#ff0000');
+  });
+
+  it('should detect matrix theme', () => {
+    const result = offlineSummon('green code rain matrix style');
+    expect(result.preset.name.toLowerCase()).toContain('matrix');
+  });
+
+  it('should detect fire theme', () => {
+    const result = offlineSummon('flames and fire');
+    expect(result.preset.name.toLowerCase()).toContain('fire');
+  });
+
+  it('should generate colors from hash when no keywords', () => {
+    const result = offlineSummon('abstract visualization');
+    // HSL colors are also valid CSS
+    expect(result.skin.palette.primary).toMatch(/^(#[0-9a-f]{6}|hsl\(.+\))$/i);
+  });
+
+  it('should produce consistent results for same prompt', () => {
+    const prompt = 'consistent test';
+    const result1 = offlineSummon(prompt);
+    const result2 = offlineSummon(prompt);
+    expect(result1.skin.palette.primary).toBe(result2.skin.palette.primary);
+    expect(result1.preset.glsl).toBe(result2.preset.glsl);
+  });
+});

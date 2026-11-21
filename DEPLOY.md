@@ -23,28 +23,23 @@
 
 ### Option 2: Vercel CLI
 
-1. Navigate to project root:
-   ```bash
-   cd /workspace/crow-hunt/kiroween/winamp-ai-visualizer
-   ```
-
-2. Login to Vercel:
+1. From the repository root, log in to Vercel:
    ```bash
    vercel login
    ```
 
-3. Deploy (first time):
+2. Deploy (first time):
    ```bash
    vercel
    ```
    Follow prompts to set up project
 
-4. Deploy to production:
+3. Deploy to production:
    ```bash
    vercel --prod
    ```
 
-5. (Optional) Set environment variables:
+4. (Optional) Set environment variables:
    ```bash
    vercel env add OPENAI_API_KEY
    vercel env add ANTHROPIC_API_KEY

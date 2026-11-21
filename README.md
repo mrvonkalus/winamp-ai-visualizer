@@ -152,28 +152,31 @@ npm run test:watch  # Watch mode
 
 ---
 
-## 🤖 Kiro Integration
+## 🤖 Kiro workflow
 
-This project was built with **Kiro**, showcasing:
+This project was built with [Kiro](https://kiro.dev) (CLI 3.5, model Claude Sonnet 4.5) for Kiroween 2026. The `/.kiro` folder stays at the repo root and is committed (never gitignored).
 
-1. **Spec-Driven Development**: EARS requirements → design doc → task list in `.kiro/specs/`
-2. **Steering Documents**: Product, tech stack, and structure defined in `.kiro/steering/`
-3. **Agent Hooks**:
-   - **test-on-save.kiro.hook**: Runs property tests on every TypeScript file save
-   - **update-readme.kiro.hook**: Prompts to update README when schema changes
-4. **Property-Based Testing**: fast-check integration, a judged Kiroween feature
-5. **Committed .kiro/**: Never gitignored, per project requirements
+### Specs and steering
+Kiro started from steering docs in `.kiro/steering/` (product, structure, tech) and the visualizer spec in `.kiro/specs/visualizer/`: EARS requirements, a design doc, and a checkbox task list. Specs were refined in Kiro (acceptance criteria, schema rules, M2 tasks) before and during implementation.
 
-### How Kiro Was Used
-- Refined specs (requirements.md, design.md) with numbered acceptance criteria and EARS format
-- Scaffolded Vite + TypeScript project structure following steering docs
-- Implemented audio engine, player UI, visualizer, and summoner with type-safe TypeScript
-- Created WebGL2 shader runtime with 6 built-in presets and beat-synced auto-switching
-- Built deterministic offline summoner with keyword/color extraction and theme detection
-- Wrote unit + property-based tests (28 tests, 100% pass)
-- Set up Kiro hooks for automated testing on file save
+### Hooks
+Agent hooks live in `.kiro/hooks/` as documented v1 JSON (`version: "v1"`, PascalCase triggers such as `PostFileSave` and `PostTaskExec`):
 
-All code was generated and verified by Kiro in a single autonomous session.
+- `typecheck-and-test-on-save.json` — run `tsc --noEmit` and Vitest when `src/`, `tests/`, or `api/` TypeScript is saved
+- `schema-docs-sync.json` — prompt to keep design.md, README, and property tests in sync when `schemas.ts` changes
+- `shader-safety-review.json` — review presets for reserved GLSL words and black/saturated output
+- `spec-task-verify.json` — run `npm run build` after a spec task completes
+
+Early drafts used an unofficial `.kiro.hook` format; those files were replaced by the documented schema.
+
+### Property-test story
+fast-check property tests are a judged Kiroween feature, and they earned their keep here.
+
+The first Kiro pass shipped unit + property tests that went green on that run. A later independent rerun failed: whitespace-only names, tiny floats, and short GLSL slipped through. A follow-up Kiro pass tightened the validator and *also* relaxed some generators, which left several tests tautological — they returned a boolean and never called `expect` / `fc.assert`, so they could not fail. Mutation testing confirmed it: a validator that allowed `min == max`, or GLSL shorter than 10 characters, still passed the suite.
+
+Those tests were rewritten to call the real validators, including negative properties (invalid ranges, NaN/Infinity, dangerous keys, blank names, short GLSL). A meta-test in `tests/meta.test.ts` now fails the suite if any `it()` body contains neither `expect(` nor `fc.assert(`. After the rewrite, the previously surviving mutants are killed, and the denormal policy in `design.md` matches `Number.isFinite`. The offline summoner also has a JSON round-trip and determinism property, plus mapping tests for `formatTime` and the log-scale FFT helper.
+
+That loop — property tests catch a real bug, a sloppy fix weakens the tests, review and mutation testing restore them — is the story for the Kiro write-up.
 
 ---
 

@@ -153,16 +153,123 @@ function hashString(str: string): number {
   return Math.abs(hash) || 1; // Ensure non-zero
 }
 
+interface MoodPalette {
+  primary: string;
+  secondary: string;
+  highlight: string;
+  background: string;
+  text: string;
+  textAlt: string;
+}
+
+const moodPalettes: Array<{ keys: string[]; palette: MoodPalette }> = [
+  {
+    keys: ['hades', 'blood', 'vault', 'infernal', 'demon', 'hell', 'crimson', 'inferno'],
+    palette: {
+      primary: '#ff1a1a',
+      secondary: '#8b0000',
+      highlight: '#ff6b4a',
+      background: '#120000',
+      text: '#ff6666',
+      textAlt: '#8b0000'
+    }
+  },
+  {
+    keys: ['ice', 'frost', 'frozen', 'snow', 'arctic', 'glacier', 'cathedral', 'winter'],
+    palette: {
+      primary: '#7ffcff',
+      secondary: '#d7fbff',
+      highlight: '#ffffff',
+      background: '#020814',
+      text: '#e8ffff',
+      textAlt: '#7ffcff'
+    }
+  },
+  {
+    keys: ['sunset', 'dusk', 'synthwave', 'vaporwave', 'neon'],
+    palette: {
+      primary: '#ff2bd6',
+      secondary: '#ff7a18',
+      highlight: '#ffe566',
+      background: '#140018',
+      text: '#ff9ad8',
+      textAlt: '#ff7a18'
+    }
+  },
+  {
+    keys: ['matrix', 'code rain'],
+    palette: {
+      primary: '#00ff41',
+      secondary: '#003b00',
+      highlight: '#9aff9a',
+      background: '#000000',
+      text: '#00ff41',
+      textAlt: '#00aa00'
+    }
+  },
+  {
+    keys: ['fire', 'flame', 'ember', 'flames'],
+    palette: {
+      primary: '#ff4400',
+      secondary: '#ffaa00',
+      highlight: '#ffee66',
+      background: '#140800',
+      text: '#ffcc88',
+      textAlt: '#ff8800'
+    }
+  },
+  {
+    keys: ['gold', 'golden', 'temple', 'amber'],
+    palette: {
+      primary: '#ffd24a',
+      secondary: '#c4851a',
+      highlight: '#fff1a8',
+      background: '#140e00',
+      text: '#ffe9a0',
+      textAlt: '#c4851a'
+    }
+  },
+  {
+    keys: ['toxic', 'swamp', 'acid', 'slime'],
+    palette: {
+      primary: '#b6ff00',
+      secondary: '#3d5c00',
+      highlight: '#eaff6b',
+      background: '#050a00',
+      text: '#d4ff66',
+      textAlt: '#6a8f00'
+    }
+  }
+];
+
+function shiftHex(hex: string, amount: number): string {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return hex;
+  const ch = (i: number) => {
+    const v = Math.max(0, Math.min(255, parseInt(h.slice(i, i + 2), 16) + amount));
+    return v.toString(16).padStart(2, '0');
+  };
+  return `#${ch(0)}${ch(2)}${ch(4)}`;
+}
+
+function matchMood(prompt: string): MoodPalette | null {
+  const lower = prompt.toLowerCase();
+  for (const mood of moodPalettes) {
+    if (mood.keys.some((k) => lower.includes(k))) return mood.palette;
+  }
+  return null;
+}
+
 function extractColors(prompt: string): string[] {
   const words = prompt.toLowerCase().split(/\s+/);
   const colors: string[] = [];
-  
+
   for (const word of words) {
     if (colorKeywords[word]) {
       colors.push(colorKeywords[word]);
     }
   }
-  
+
   // If no colors found, generate from hash
   if (colors.length === 0) {
     const hash = hashString(prompt);
@@ -171,8 +278,26 @@ function extractColors(prompt: string): string[] {
     colors.push(`hsl(${(hue + 120) % 360}, 100%, 50%)`);
     colors.push(`hsl(${(hue + 240) % 360}, 100%, 50%)`);
   }
-  
+
   return colors;
+}
+
+function paletteFromPrompt(prompt: string): MoodPalette {
+  const mood = matchMood(prompt);
+  if (mood) return mood;
+
+  const colors = extractColors(prompt);
+  const primary = colors[0] || '#00ff00';
+  const secondary = colors[1] || (primary.startsWith('#') && primary.length === 7 ? shiftHex(primary, -80) : '#00cc00');
+  const highlight = colors[2] || (primary.startsWith('#') && primary.length === 7 ? shiftHex(primary, 40) : '#00ffff');
+  return {
+    primary,
+    secondary,
+    highlight,
+    background: '#0a0a0a',
+    text: primary,
+    textAlt: secondary
+  };
 }
 
 function detectTheme(prompt: string): string {
@@ -250,13 +375,10 @@ export function offlineSummon(prompt: string): SummonResult {
   // Sanitize input
   const sanitized = sanitizePrompt(prompt);
   
-  const colors = extractColors(sanitized);
   const theme = detectTheme(sanitized);
-  
-  const primary = colors[0] || '#00ff00';
-  const secondary = colors[1] || '#00cc00';
-  const highlight = colors[2] || '#00ffff';
-  
+  const pal = paletteFromPrompt(sanitized);
+  const { primary, secondary, highlight } = pal;
+
   // Create safe, truncated name
   const safeName = sanitized.substring(0, 20) || 'Generated';
   
@@ -265,9 +387,9 @@ export function offlineSummon(prompt: string): SummonResult {
     palette: {
       primary,
       secondary,
-      background: '#0a0a0a',
-      text: primary,
-      textAlt: secondary,
+      background: pal.background,
+      text: pal.text,
+      textAlt: pal.textAlt,
       highlight,
       spectrum: [secondary, primary, highlight]
     },

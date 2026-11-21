@@ -1,6 +1,7 @@
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { Skin } from './types';
 import { defaultSkin } from './types';
+import { formatTime } from './formatTime';
 import './player.css';
 
 export class PlayerUI {
@@ -265,18 +266,27 @@ export class PlayerUI {
   }
 
   private updateTimeDisplay(): void {
-    const time = this.engine!.currentTime;
-    const minutes = Math.floor(time / 60);
-    const seconds = Math.floor(time % 60);
+    if (!this.engine) return;
+    
+    const time = this.engine.currentTime;
+    const duration = this.engine.duration;
+    
     const display = this.mainWindow!.querySelector('.time-display');
     if (display) {
-      display.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      display.textContent = formatTime(time);
     }
     
-    // Update seek slider
+    // Update seek slider (disabled for tone/mic, enabled for files)
     const seekSlider = this.mainWindow!.querySelector('.seek-slider') as HTMLInputElement;
-    if (seekSlider && this.engine!.duration > 0) {
-      seekSlider.value = String(Math.floor((time / this.engine!.duration) * 1000));
+    if (seekSlider) {
+      if (isFinite(duration) && duration > 0) {
+        seekSlider.disabled = false;
+        seekSlider.value = String(Math.floor((time / duration) * 1000));
+      } else {
+        // Disable seek for infinite duration sources
+        seekSlider.disabled = true;
+        seekSlider.value = '0';
+      }
     }
   }
 
@@ -288,7 +298,7 @@ export class PlayerUI {
     const currentIdx = this.engine!.currentTrackIndex;
     
     container.innerHTML = playlist.map((track, i) => {
-      const duration = track.duration === Infinity ? '∞' : this.formatTime(track.duration);
+      const duration = track.duration === Infinity ? '∞' : formatTime(track.duration);
       const active = i === currentIdx ? 'active' : '';
       return `
         <div class="playlist-item ${active}" data-index="${i}">
@@ -325,15 +335,10 @@ export class PlayerUI {
     }
   }
 
-  private formatTime(seconds: number): string {
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  }
-
   private startUpdateLoop(): void {
     const update = () => {
       this.updateMiniSpectrum();
+      this.updateTimeDisplay(); // Update time every frame (not just on 'timeupdate' event)
       this.animationFrame = requestAnimationFrame(update);
     };
     update();

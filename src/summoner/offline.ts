@@ -18,72 +18,89 @@ const colorKeywords: Record<string, string> = {
   grey: '#808080'
 };
 
-const themePresets: Record<string, string> = {
-  matrix: `
-vec4 fragment(vec2 uv) {
-  float cols = 50.0;
-  float col = floor(uv.x * cols);
-  float speed = fract(col * 234.567) * 0.6 + 0.4;
-  float y = fract(uv.y - uTime * speed * (0.2 + uBass * 0.4));
-  float char = step(0.92, fract(sin(col * 234.0 + floor(y * 25.0)) * 43758.5453));
-  vec3 color = vec3(0.0, char * (1.0 - uv.y * 0.7), 0.0);
-  color *= texture(uFFT, vec2(col / cols, 0.5)).r * 3.0;
-  return vec4(color, 1.0);
-}
-`,
-  fire: `
-vec4 fragment(vec2 uv) {
-  vec2 p = uv;
-  p.y -= uTime * 0.3;
-  float n = fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-  n += texture(uFFT, vec2(uv.x, 0.5)).r * uBass;
-  float fire = smoothstep(0.3, 0.8, n) * (1.0 - uv.y);
-  vec3 color = mix(vec3(1.0, 0.0, 0.0), vec3(1.0, 1.0, 0.0), fire);
-  return vec4(color * fire, 1.0);
-}
-`,
-  ocean: `
-vec4 fragment(vec2 uv) {
-  vec2 p = uv * 2.0 - 1.0;
-  float wave = sin(p.x * 5.0 + uTime * 2.0) * 0.1;
-  wave += sin(p.x * 8.0 - uTime * 1.5) * 0.05;
-  wave += uBass * 0.2;
-  float dist = abs(p.y - wave);
-  vec3 color = mix(vec3(0.0, 0.3, 0.8), vec3(0.0, 0.8, 1.0), 1.0 - dist * 10.0);
-  color *= texture(uFFT, vec2(uv.x, 0.5)).r * 2.0;
-  return vec4(color, 1.0);
-}
-`,
-  space: `
+const structureGLSL: Record<string, string> = {
+  rings: `
 vec4 fragment(vec2 uv) {
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uRes.x / uRes.y;
-  vec3 color = vec3(0.0);
-  for (int i = 0; i < 30; i++) {
-    float fi = float(i);
-    float angle = fi * 0.628 + uTime * 0.3;
-    float radius = fract(uTime * 0.1 + fi * 0.033) * 2.0;
-    vec2 pos = vec2(cos(angle), sin(angle)) * radius;
-    float dist = length(p - pos);
-    float star = (1.0 - smoothstep(0.0, 0.02, dist)) * texture(uFFT, vec2(fi * 0.033, 0.5)).r;
-    color += vec3(star);
-  }
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float rings = mod(r * 10.0 - uTime * 2.0 + uBass * 3.0, 1.0);
+  float fftVal = texture(uFFT, vec2(r * 0.5, 0.5)).r;
+  float glow = pow(0.5 + 0.5 * cos(rings * 6.28), 4.0) * (1.0 + fftVal * 2.0);
+  vec3 color = mix(COLOR1, COLOR2, glow) * glow;
+  color += COLOR3 * fftVal * 0.3;
+  color += vec3(0.05) * (1.0 - r * 0.5);
   return vec4(color, 1.0);
-}
-`,
-  rainbow: `
+}`,
+  rays: `
 vec4 fragment(vec2 uv) {
-  float hue = uv.x + uTime * 0.2 + uBass * 0.5;
-  vec3 color = vec3(
-    sin(hue * 6.28) * 0.5 + 0.5,
-    sin((hue + 0.33) * 6.28) * 0.5 + 0.5,
-    sin((hue + 0.67) * 6.28) * 0.5 + 0.5
-  );
-  float bars = step(0.5, fract(uv.y * 10.0 + uTime));
-  color *= bars * texture(uFFT, vec2(uv.x, 0.5)).r * 3.0;
+  vec2 p = uv * 2.0 - 1.0;
+  p.x *= uRes.x / uRes.y;
+  float r = length(p);
+  float a = (atan(p.y, p.x) + 3.14159) / 6.28318;
+  float rays = pow(0.5 + 0.5 * cos(a * 16.0 + uTime * 2.0), 3.0);
+  float fftVal = texture(uFFT, vec2(a, 0.5)).r;
+  vec3 color = COLOR1 * rays * (0.8 + uBass * 1.5);
+  color += COLOR2 * fftVal * rays * 2.0;
+  color += COLOR3 * (1.0 - r) * 0.2;
+  color += vec3(0.03);
   return vec4(color, 1.0);
-}
-`
+}`,
+  grid: `
+vec4 fragment(vec2 uv) {
+  vec2 grid = fract(uv * 20.0 + vec2(uTime * 0.5, -uTime * 0.3));
+  float lines = step(0.95, grid.x) + step(0.95, grid.y);
+  float fftVal = texture(uFFT, vec2(uv.x, 0.5)).r;
+  vec3 color = COLOR1 * lines * (1.0 + fftVal * 2.0 + uBass * 1.0);
+  color += COLOR2 * fftVal * 0.5;
+  color += vec3(0.02);
+  return vec4(color, 1.0);
+}`,
+  ribbons: `
+vec4 fragment(vec2 uv) {
+  vec3 color = vec3(0.0);
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i);
+    float wave = sin(uv.x * 10.0 + fi * 1.0 + uTime * (1.0 + fi * 0.2)) * 0.15;
+    float y = 0.2 + fi * 0.15;
+    float dist = abs(uv.y - (y + wave + uBass * 0.1));
+    float fftVal = texture(uFFT, vec2(pow(fi / 5.0, 1.2), 0.5)).r;
+    float intensity = (0.01 / (dist + 0.005)) * (0.8 + fftVal * 1.5);
+    color += mix(COLOR1, COLOR2, fi / 5.0) * intensity;
+  }
+  color += COLOR3 * uTreb * 0.2;
+  color += vec3(0.05);
+  return vec4(color, 1.0);
+}`,
+  rain: `
+vec4 fragment(vec2 uv) {
+  float cols = 40.0;
+  float col = floor(uv.x * cols);
+  float speed = 0.4 + fract(col * 123.456) * 0.4;
+  float y = fract(uv.y - uTime * speed * (1.0 + uBass * 0.5));
+  float drop = step(0.9, fract(sin(col * 123.0 + floor(y * 20.0)) * 43758.5));
+  float fftVal = texture(uFFT, vec2(col / cols, 0.5)).r;
+  float brightness = (1.0 - y) * (0.7 + fftVal * 1.5);
+  vec3 color = mix(COLOR1, COLOR2, 1.0 - y) * drop * brightness;
+  color += COLOR1 * 0.05;
+  return vec4(color, 1.0);
+}`,
+  vortex: `
+vec4 fragment(vec2 uv) {
+  vec2 p = uv * 2.0 - 1.0;
+  p.x *= uRes.x / uRes.y;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float spiral = mod(log(r + 0.1) * 3.0 - a * 3.0 + uTime * 1.5, 1.0);
+  float fftVal = texture(uFFT, vec2(r * 0.5, 0.5)).r;
+  float glow = pow(0.5 + 0.5 * cos(spiral * 6.28), 4.0);
+  vec3 color = COLOR1 * glow * (1.0 + uBass * 1.5);
+  color += COLOR2 * fftVal * 2.0;
+  color += COLOR3 * (1.0 - r * 0.3) * 0.2;
+  color += vec3(0.04);
+  return vec4(color, 1.0);
+}`
 };
 
 /**
@@ -160,37 +177,74 @@ function extractColors(prompt: string): string[] {
 
 function detectTheme(prompt: string): string {
   const lower = prompt.toLowerCase();
+  const hash = hashString(prompt);
   
-  for (const [theme, _] of Object.entries(themePresets)) {
-    if (lower.includes(theme)) {
-      return theme;
+  // Map keywords to structures
+  if (lower.includes('ring') || lower.includes('circle') || lower.includes('ripple')) {
+    return 'rings';
+  }
+  if (lower.includes('ray') || lower.includes('beam') || lower.includes('radial') || lower.includes('sun')) {
+    return 'rays';
+  }
+  if (lower.includes('grid') || lower.includes('matrix') || lower.includes('net') || lower.includes('cyber')) {
+    return 'grid';
+  }
+  if (lower.includes('ribbon') || lower.includes('wave') || lower.includes('flow') || lower.includes('stream')) {
+    return 'ribbons';
+  }
+  if (lower.includes('rain') || lower.includes('fall') || lower.includes('drip') || lower.includes('cascade')) {
+    return 'rain';
+  }
+  if (lower.includes('vortex') || lower.includes('spiral') || lower.includes('twist') || lower.includes('swirl')) {
+    return 'vortex';
+  }
+  
+  // Use hash to pick structure family for variety
+  const structures = ['rings', 'rays', 'grid', 'ribbons', 'rain', 'vortex'];
+  return structures[hash % structures.length];
+}
+
+function hexToVec3(hex: string): string {
+  // Parse hex color to vec3
+  let clean = hex.replace('#', '');
+  if (clean.startsWith('hsl')) {
+    // For generated HSL, convert to approximate RGB
+    const match = clean.match(/hsl\((\d+),\s*(\d+)%,\s*(\d+)%\)/);
+    if (match) {
+      const h = parseInt(match[1]) / 360;
+      const s = parseInt(match[2]) / 100;
+      const l = parseInt(match[3]) / 100;
+      // Simple HSL to RGB
+      const r = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const absR = Math.abs(r);
+      const hueToRgb = (p: number, q: number, t: number) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1/6) return p + (q - p) * 6 * t;
+        if (t < 1/2) return q;
+        if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+        return p;
+      };
+      const rVal = hueToRgb(2 * l - absR, absR, h + 1/3);
+      const gVal = hueToRgb(2 * l - absR, absR, h);
+      const bVal = hueToRgb(2 * l - absR, absR, h - 1/3);
+      return `vec3(${rVal.toFixed(3)}, ${gVal.toFixed(3)}, ${bVal.toFixed(3)})`;
     }
   }
   
-  // Additional keyword mappings
-  if (lower.includes('code') || lower.includes('rain') || lower.includes('digital')) {
-    return 'matrix';
+  if (clean.length === 3) {
+    clean = clean.split('').map(c => c + c).join('');
   }
-  if (lower.includes('flame') || lower.includes('hell') || lower.includes('lava')) {
-    return 'fire';
-  }
-  if (lower.includes('water') || lower.includes('wave') || lower.includes('sea')) {
-    return 'ocean';
-  }
-  if (lower.includes('star') || lower.includes('galaxy') || lower.includes('cosmos')) {
-    return 'space';
-  }
-  if (lower.includes('color') || lower.includes('spectrum') || lower.includes('prism')) {
-    return 'rainbow';
-  }
-  
-  // Default to matrix for cyberpunk vibes
-  return 'matrix';
+  const r = parseInt(clean.substring(0, 2), 16) / 255;
+  const g = parseInt(clean.substring(2, 4), 16) / 255;
+  const b = parseInt(clean.substring(4, 6), 16) / 255;
+  return `vec3(${r.toFixed(3)}, ${g.toFixed(3)}, ${b.toFixed(3)})`;
 }
 
 /**
  * Offline summoner: MUST produce valid output for ANY string input.
  * Handles edge cases: empty, whitespace-only, unicode, dangerous names, etc.
+ * Bakes palette colors into GLSL for visible theming.
  */
 export function offlineSummon(prompt: string): SummonResult {
   // Sanitize input
@@ -207,7 +261,7 @@ export function offlineSummon(prompt: string): SummonResult {
   const safeName = sanitized.substring(0, 20) || 'Generated';
   
   const skin: Skin = {
-    name: `Generated: ${safeName}`,
+    name: `${safeName}`,
     palette: {
       primary,
       secondary,
@@ -220,9 +274,17 @@ export function offlineSummon(prompt: string): SummonResult {
     fontFamily: 'monospace'
   };
   
+  // Bake colors into GLSL
+  let glsl = structureGLSL[theme] || structureGLSL.rings;
+  
+  // Replace COLOR placeholders with actual vec3 values
+  glsl = glsl.replace(/COLOR1/g, hexToVec3(primary));
+  glsl = glsl.replace(/COLOR2/g, hexToVec3(secondary));
+  glsl = glsl.replace(/COLOR3/g, hexToVec3(highlight));
+  
   const preset: Preset = {
-    name: `${theme.charAt(0).toUpperCase() + theme.slice(1)} - ${safeName}`,
-    glsl: themePresets[theme] || themePresets.matrix
+    name: `${safeName} (${theme})`,
+    glsl
   };
   
   return { skin, preset };

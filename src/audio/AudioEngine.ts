@@ -16,6 +16,11 @@ export class AudioEngine {
   private _playlist: Track[] = [];
   private _currentTrackIndex = -1;
   
+  // Synthetic time tracking for tone/mic sources
+  private syntheticStartTime = 0;
+  private syntheticPausedTime = 0;
+  private syntheticTotalPaused = 0;
+  
   private fftData: Float32Array = new Float32Array(512);
   private waveformData: Float32Array = new Float32Array(512);
   private eventHandlers = new Map<AudioEvent, Set<AudioEventHandler>>();
@@ -101,6 +106,11 @@ export class AudioEngine {
     this._currentTrackIndex = 0;
     this._duration = Infinity;
     this._isPlaying = true;
+    
+    // Start synthetic time tracking
+    this.syntheticStartTime = this.context.currentTime;
+    this.syntheticTotalPaused = 0;
+    
     this.emit('play');
     this.emit('trackchange');
   }
@@ -150,6 +160,11 @@ export class AudioEngine {
     this._currentTrackIndex = 0;
     this._duration = Infinity;
     this._isPlaying = true;
+    
+    // Start synthetic time tracking
+    this.syntheticStartTime = this.context.currentTime;
+    this.syntheticTotalPaused = 0;
+    
     this.emit('play');
     this.emit('trackchange');
   }
@@ -176,6 +191,15 @@ export class AudioEngine {
     
     if (this.audioElement) {
       this.audioElement.play();
+    } else if (this._currentTrackIndex >= 0) {
+      const track = this._playlist[this._currentTrackIndex];
+      if (track && (track.source === 'tone' || track.source === 'mic')) {
+        // Resume synthetic time tracking
+        if (this.syntheticPausedTime > 0) {
+          this.syntheticTotalPaused += this.context.currentTime - this.syntheticPausedTime;
+          this.syntheticPausedTime = 0;
+        }
+      }
     }
     
     this._isPlaying = true;
@@ -185,6 +209,12 @@ export class AudioEngine {
   pause(): void {
     if (this.audioElement) {
       this.audioElement.pause();
+    } else if (this.context && this._currentTrackIndex >= 0) {
+      const track = this._playlist[this._currentTrackIndex];
+      if (track && (track.source === 'tone' || track.source === 'mic')) {
+        // Pause synthetic time tracking
+        this.syntheticPausedTime = this.context.currentTime;
+      }
     }
     this._isPlaying = false;
     this.emit('pause');
@@ -195,6 +225,12 @@ export class AudioEngine {
       this.audioElement.pause();
       this.audioElement.currentTime = 0;
     }
+    
+    // Reset synthetic time tracking
+    this.syntheticStartTime = 0;
+    this.syntheticTotalPaused = 0;
+    this.syntheticPausedTime = 0;
+    
     this._isPlaying = false;
     this._currentTime = 0;
     this.beatDetector.reset();
@@ -231,7 +267,24 @@ export class AudioEngine {
   }
 
   get currentTime(): number {
-    return this.audioElement?.currentTime ?? this._currentTime;
+    if (this.audioElement) {
+      return this.audioElement.currentTime;
+    } else if (this.context && this._currentTrackIndex >= 0) {
+      const track = this._playlist[this._currentTrackIndex];
+      if (track && (track.source === 'tone' || track.source === 'mic')) {
+        // Calculate synthetic elapsed time
+        if (this._isPlaying) {
+          return this.context.currentTime - this.syntheticStartTime - this.syntheticTotalPaused;
+        } else {
+          // Paused: return time at pause
+          if (this.syntheticPausedTime > 0) {
+            return this.syntheticPausedTime - this.syntheticStartTime - this.syntheticTotalPaused;
+          }
+          return 0;
+        }
+      }
+    }
+    return this._currentTime;
   }
 
   get duration(): number {

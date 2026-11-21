@@ -1,0 +1,15 @@
+{
+  "name": "update-readme",
+  "description": "Prompt to update README when schemas change",
+  "trigger": {
+    "event": "file.save",
+    "pattern": "src/summoner/schemas.ts"
+  },
+  "action": {
+    "type": "prompt",
+    "prompt": "The skin or preset schema has changed. Review README.md and update the schema documentation section if needed. Show the changes you would make."
+  },
+  "config": {
+    "debounce": 2000
+  }
+}

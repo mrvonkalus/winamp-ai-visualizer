@@ -1,11 +1,112 @@
-# Tasks (draft order, ~16 days)
-- [ ] Scaffold Vite+TS, MIT license, commit /.kiro, deploy hello-world URL
-- [ ] Audio playback + playlist + EQ
-- [ ] Classic player UI + default Edge skin
-- [ ] WebGL renderer + 6 built-in presets + beat detection
-- [ ] Preset/skin schemas + property tests (fast-check)
-- [ ] Summon endpoint + GLSL compile guard + fallback
-- [ ] Export/import skin+preset JSON
-- [ ] Polish, perf pass, README + Kiro write-up
-- [ ] <3 min demo video with Ars Goetia track, YouTube public
-- [ ] Devpost submission (Ars Goetia Productions LLC) before Dec 4, 2 PM PT
+# Implementation Tasks
+
+## Milestone 1: Foundation & Core Features
+
+### Setup & Scaffolding
+- [x] 1.1 Create Vite + TypeScript project with vanilla template (R1-R20)
+- [x] 1.2 Configure tsconfig.json with strict mode and ES2020 target (R1-R20)
+- [x] 1.3 Configure vite.config.ts with Vitest integration (R20)
+- [x] 1.4 Add package.json scripts: dev, build, test (R20)
+- [x] 1.5 Create .gitignore (node_modules, dist, .env*) (R1-R20)
+- [x] 1.6 Ensure .kiro/ directory is NOT in .gitignore (R1-R20)
+- [x] 1.7 Keep existing LICENSE (MIT) and README.md (R1-R20)
+
+### Audio Engine (src/audio/)
+- [x] 2.1 Implement AudioEngine class with Web Audio API context (R1, R2, R19)
+- [x] 2.2 Add file loading via FileReader + MediaElementSource (R1, R3)
+- [x] 2.3 Add microphone input via getUserMedia (R3, R19)
+- [x] 2.4 Add test tone generator with OscillatorNode synth (R3)
+- [x] 2.5 Implement 10-band EQ with BiquadFilterNode chain (R4)
+- [x] 2.6 Implement AnalyserNode with 512-bin FFT (R5)
+- [x] 2.7 Add bass/mid/treble band energy calculation (R5)
+- [x] 2.8 Implement beat detection with adaptive threshold (R5, R13)
+- [x] 2.9 Add play/pause/stop/seek/volume controls (R2)
+- [x] 2.10 Implement Playlist class with add/remove/select (R6)
+- [x] 2.11 Add EventEmitter for audio events (play, pause, ended) (R2)
+
+### Player UI (src/player/)
+- [x] 3.1 Create PlayerUI class and main window HTML structure (R7)
+- [x] 3.2 Implement LED time display (MM:SS format) (R2, R7)
+- [x] 3.3 Implement scrolling song title (R7)
+- [x] 3.4 Add transport buttons (play, pause, stop) with event handlers (R2, R7)
+- [x] 3.5 Add seek slider with drag support (R2, R7)
+- [x] 3.6 Add volume slider (R2, R7)
+- [x] 3.7 Add mini 10-bar spectrum visualizer in main window (R7)
+- [x] 3.8 Create EQ window with 10 vertical sliders (R4, R8)
+- [x] 3.9 Create Playlist window with scrollable track list (R6, R8)
+- [x] 3.10 Add window toggle buttons (EQ, Playlist) (R8)
+- [x] 3.11 Implement Skin loader with CSS custom properties (R9)
+- [x] 3.12 Create default "Edge" green skin JSON (R9)
+- [x] 3.13 Style all UI components with original CSS (no Winamp assets) (R7)
+
+### Visualizer (src/viz/)
+- [x] 4.1 Create Visualizer class with WebGL2 context (R10, R11)
+- [x] 4.2 Implement fullscreen canvas with pointer-events handling (R10)
+- [x] 4.3 Create GLSL runtime with fixed header (uTime, uRes, uFFT, etc.) (R10, R11)
+- [x] 4.4 Implement FFT texture upload (512x1 RGBA) (R10)
+- [x] 4.5 Implement feedback buffer (ping-pong render targets) (R10)
+- [x] 4.6 Add shader compilation with error handling (R11, R16)
+- [x] 4.7 Implement preset loading with validation (R11, R16)
+- [x] 4.8 Create 6 built-in presets (Waves, Tunnel, Plasma, Particles, Matrix, Spiral) (R12)
+- [x] 4.9 Add preset cycling on key press ('P' key) (R13)
+- [x] 4.10 Add auto-switch mode with beat detection integration (R13)
+- [x] 4.11 Implement render loop targeting 60fps (R10)
+- [x] 4.12 Add "The spirits refused" error toast (R16)
+
+### Summoner (src/summoner/)
+- [x] 5.1 Create SummonerUI class with prompt input field (R14)
+- [x] 5.2 Add submit button and loading indicator (R14)
+- [x] 5.3 Define Skin and Preset TypeScript interfaces (R9, R11, R17)
+- [x] 5.4 Implement schema validators (validateSkin, validatePreset) (R17)
+- [x] 5.5 Implement offline fallback: keyword extraction (R15, R16)
+- [x] 5.6 Implement offline fallback: color extraction and palette generation (R15)
+- [x] 5.7 Implement offline fallback: theme detection and preset generation (R15)
+- [x] 5.8 Add summon API client with fetch + timeout (30s) (R15)
+- [x] 5.9 Integrate shader test-compile before applying preset (R16)
+- [x] 5.10 Add error handling and "spirits refused" message (R16)
+
+### API Endpoint (api/)
+- [x] 6.1 Create summon.ts Vercel-style serverless function (R15)
+- [x] 6.2 Add POST handler accepting { prompt: string } (R15)
+- [x] 6.3 Add environment variable check for API keys (R15)
+- [x] 6.4 Implement LLM call placeholder (returns offline result if no key) (R15)
+- [x] 6.5 Add server-side schema validation (R17)
+- [x] 6.6 Return JSON response with { skin, preset } (R15)
+
+### Export/Import
+- [x] 7.1 Add export button to UI (R18)
+- [x] 7.2 Implement JSON export (current skin + preset) (R18)
+- [x] 7.3 Add import button with file picker (R18)
+- [x] 7.4 Add drag-and-drop zone for JSON import (R18)
+- [x] 7.5 Validate imported JSON and show errors (R18)
+
+### Testing
+- [x] 8.1 Install Vitest and fast-check (R20)
+- [x] 8.2 Write unit tests for beat detection algorithm (R5, R20)
+- [x] 8.3 Write unit tests for offline summoner (keyword/color extraction) (R15, R20)
+- [x] 8.4 Write property tests for preset param ranges (R11, R20)
+- [x] 8.5 Write property tests for skin schema validation (R9, R20)
+- [x] 8.6 Write unit tests for playlist operations (R6, R20)
+- [x] 8.7 Write unit tests for schema validators (R17, R20)
+- [x] 8.8 Ensure all tests pass with `npm test` (R20)
+
+### Integration & Polish
+- [x] 9.1 Wire AudioEngine to PlayerUI (R1, R2)
+- [x] 9.2 Wire AudioEngine to Visualizer (R5, R10)
+- [x] 9.3 Wire SummonerUI to API and skin/preset application (R14, R15)
+- [x] 9.4 Add keyboard shortcuts (Space = play/pause, P = next preset) (R2, R13)
+- [x] 9.5 Test file drag-and-drop for audio and JSON (R1, R18)
+- [x] 9.6 Fix all TypeScript errors with `tsc --noEmit` (R1-R20)
+- [x] 9.7 Verify build succeeds with `npm run build` (R1-R20)
+- [x] 9.8 Verify tests pass with `npm test` (R20)
+
+### Kiro Agent Hooks
+- [x] 10.1 Create .kiro/hooks/test-on-save.kiro.hook (run tests on src/**/*.ts save) (R20)
+- [x] 10.2 Create .kiro/hooks/update-readme.kiro.hook (update README on schema change) (R17)
+
+## Milestone 2: Deployment & Demo (Future)
+- [ ] Deploy to Vercel/Netlify with serverless function
+- [ ] Create demo video (<3 min) with Ars Goetia music
+- [ ] Upload video to YouTube (public, unlisted OK)
+- [ ] Write Kiro usage write-up in README
+- [ ] Submit to Devpost before Dec 4, 2:00 PM PT

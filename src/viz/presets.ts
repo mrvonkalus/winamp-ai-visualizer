@@ -124,43 +124,41 @@ vec4 fragment(vec2 uv) {
 vec4 fragment(vec2 uv) {
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uRes.x / uRes.y;
-  
-  vec3 color = vec3(0.0);
-  
-  // Particle system with log-spaced FFT
+
+  // Dark background so particles read as colour, not grey fog
+  vec3 color = vec3(0.01, 0.02, 0.04);
+
   for (int i = 0; i < 24; i++) {
     float fi = float(i);
-    
-    float angle = fi * 0.26 + uTime * 0.8 + sin(fi * 0.5) * 2.0;
-    float radius = mod(uTime * 0.3 + fi * 0.042, 1.2) * (0.8 + uMid * 0.6);
-    
+    float angle = fi * 0.26 + uTime * 0.55 + sin(fi * 0.7 + uTime * 0.2) * 0.8;
+    float radius = mod(uTime * 0.25 + fi * 0.042, 1.15) * (0.7 + uMid * 0.5);
     vec2 pos = vec2(cos(angle), sin(angle)) * radius;
     float dist = length(p - pos);
-    
-    // Log-spaced FFT lookup
-    float fftX = pow(fi / 24.0, 1.3);
+
+    float fftX = pow((fi + 0.5) / 24.0, 1.2);
     float fftVal = texture(uFFT, vec2(fftX, 0.5)).r;
-    
-    // Reduced intensity to prevent washout - tone-mapped glow
-    float intensity = (0.008 / (dist + 0.015)) * (0.5 + fftVal * 0.8);
-    intensity = intensity / (1.0 + intensity); // Tone mapping
-    
-    vec3 particleColor = vec3(
-      0.3 + sin(fi * 0.3) * 0.5 + 0.5,
-      0.6 + uMid * 0.4,
-      0.8 + uTreb * 0.2
+
+    float glow = exp(-dist * dist * 90.0) * (0.8 + fftVal * 1.6 + uBass * 0.4);
+    glow += 0.014 / (dist + 0.02) * (0.3 + fftVal * 0.6);
+    glow = min(glow, 1.3);
+
+    // Distinct hues per particle (cyan / magenta / lime / gold cycle)
+    float hue = fract(fi * 0.17 + uTime * 0.03);
+    vec3 particleColor = 0.5 + 0.5 * vec3(
+      sin(hue * 6.28318),
+      sin(hue * 6.28318 + 2.094),
+      sin(hue * 6.28318 + 4.189)
     );
-    
-    color += particleColor * intensity * 0.7; // Overall brightness reduction
+    particleColor = mix(vec3(dot(particleColor, vec3(0.33))), particleColor, 1.45);
+    particleColor = clamp(particleColor, 0.05, 1.0);
+
+    color += particleColor * glow * 0.6;
   }
-  
-  // Idle ambient glow
-  color += vec3(0.05, 0.1, 0.15) * (0.5 + 0.2 * sin(uTime * 0.8));
-  
-  // Treble sparkle (reduced)
-  color += vec3(0.8, 0.9, 1.0) * uTreb * 0.15;
-  
-  return vec4(color, 1.0);
+
+  color += vec3(0.2, 0.45, 1.0) * uTreb * 0.08;
+  color += vec3(1.0, 0.25, 0.45) * uBeat * 0.2;
+  color = color / (1.0 + color * 0.35);
+  return vec4(clamp(color, 0.0, 1.0), 1.0);
 }
 `
   },
@@ -212,39 +210,31 @@ vec4 fragment(vec2 uv) {
 vec4 fragment(vec2 uv) {
   vec2 p = uv * 2.0 - 1.0;
   p.x *= uRes.x / uRes.y;
-  
-  float r = length(p);
-  // Use continuous angle without branch cut
+
+  float r = max(length(p), 1e-4);
   float a = atan(p.y, p.x);
-  
-  // Logarithmic spiral with seamless rotation
-  float spiral = mod(log(r + 0.1) * 4.0 - a * 2.5 + uTime * 0.8, 1.0);
-  
-  // FFT lookup using continuous normalized angle (0 to 1)
-  float angleNorm = (a + 3.14159265) / (2.0 * 3.14159265); // Map -PI..PI to 0..1
-  float fftX = pow(angleNorm, 1.2);
-  float fftVal = texture(uFFT, vec2(fftX, 0.5)).r;
-  
-  // Spiral arms with glow - use sin/cos for seamless wrapping
-  float spiralPhase = log(r + 0.1) * 4.0 - a * 2.5 + uTime * 0.8;
-  float armGlow = 0.5 + 0.5 * cos(spiralPhase * 6.28318);
-  armGlow = pow(armGlow, 3.0); // Sharpen arms
-  
+  // Integer winding (3 arms): a jump of 2*PI at the atan branch cut
+  // changes the phase by a multiple of 2*PI, so cos() is continuous.
+  const float ARMS = 3.0;
+  float spiralPhase = log(r) * 4.0 - a * ARMS + uTime * 0.8;
+  float armGlow = pow(0.5 + 0.5 * cos(spiralPhase), 3.0);
+
+  float fftX = fract(a / 6.28318530718);
+  float fftVal = texture(uFFT, vec2(pow(fftX, 1.2), 0.5)).r;
+
   vec3 color = vec3(0.0);
-  color.r = armGlow * (0.6 + uTreb * 0.8);
-  color.g = armGlow * (0.4 + fftVal * 1.2);
-  color.b = armGlow * (0.7 + uMid * 0.6);
-  
-  // Idle baseline spiral (always visible)
-  float idleGlow = 0.5 + 0.5 * cos((spiralPhase + 0.5) * 6.28318);
-  color += vec3(0.1, 0.15, 0.2) * pow(idleGlow, 2.0) * (1.0 - r * 0.3);
-  
-  // Feedback trails (properly uses uPrev now that feedback bug is fixed)
-  vec2 trailOffset = normalize(p) * 0.002 * (0.5 + uBass * 0.5);
+  color.r = armGlow * (0.55 + uTreb * 0.7);
+  color.g = armGlow * (0.45 + fftVal * 1.1);
+  color.b = armGlow * (0.75 + uMid * 0.5);
+
+  float idleGlow = pow(0.5 + 0.5 * cos(spiralPhase + 1.047), 2.0);
+  color += vec3(0.08, 0.12, 0.2) * idleGlow * (1.0 - r * 0.3);
+
+  vec2 trailOffset = (p / r) * 0.002 * (0.5 + uBass * 0.5);
   vec2 prevUv = uv + trailOffset;
   vec3 prev = texture(uPrev, prevUv).rgb;
   color = mix(prev * 0.92, color, 0.4);
-  
+
   return vec4(color, 1.0);
 }
 `

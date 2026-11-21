@@ -17,7 +17,9 @@ function isDangerousKey(key: string): boolean {
 }
 
 function isFiniteNumber(n: number): boolean {
-  return typeof n === 'number' && isFinite(n) && (n === 0 || Math.abs(n) >= Number.MIN_VALUE);
+  // Number.isFinite checks for finite numbers (not NaN, not Infinity)
+  // Denormals (subnormal numbers) are allowed as they are still finite
+  return Number.isFinite(n);
 }
 
 export function validateSkin(obj: unknown): obj is Skin {

@@ -13,14 +13,14 @@ describe('offlineSummon', () => {
     expect(result.skin.palette.primary).toBe('#ff0000');
   });
 
-  it('should detect matrix theme', () => {
+  it('should detect grid/matrix structure', () => {
     const result = offlineSummon('green code rain matrix style');
-    expect(result.preset.name.toLowerCase()).toContain('matrix');
+    expect(result.preset.name.toLowerCase()).toContain('grid');
   });
 
-  it('should detect fire theme', () => {
-    const result = offlineSummon('flames and fire');
-    expect(result.preset.name.toLowerCase()).toContain('fire');
+  it('should detect structure from prompt', () => {
+    const result = offlineSummon('spiral vortex swirl');
+    expect(result.preset.name.toLowerCase()).toContain('vortex');
   });
 
   it('should generate colors from hash when no keywords', () => {

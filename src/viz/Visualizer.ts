@@ -2,6 +2,7 @@ import type { AudioEngine } from '../audio/AudioEngine';
 import type { Preset } from './types';
 import { GLSL_HEADER, GLSL_MAIN } from './types';
 import { builtInPresets } from './presets';
+import { mapFFTLogScale, smoothFFT } from '../audio/fftMap';
 
 export class Visualizer {
   private canvas?: HTMLCanvasElement;
@@ -9,19 +10,25 @@ export class Visualizer {
   private engine?: AudioEngine;
   
   private program?: WebGLProgram;
+  private copyProgram?: WebGLProgram; // Separate program for blitting FBO to screen
+  private uniformLocations: Map<string, WebGLUniformLocation | null> = new Map();
   public currentPreset?: Preset;
   private presetIndex = 0;
   private autoSwitch = false;
   
   private fftTexture?: WebGLTexture;
+  private prevFFT: Uint8Array | null = null;
   private framebuffers: WebGLFramebuffer[] = [];
   private fbTextures: WebGLTexture[] = [];
   private fbIndex = 0;
+  
+  private vertexBuffer?: WebGLBuffer;
   
   private startTime = Date.now();
   private animationFrame?: number;
   private lastBeat = false;
   
+  private syntheticAudioEnabled = false;
   private toastElement?: HTMLElement;
 
   init(canvas: HTMLCanvasElement, engine: AudioEngine): void {
@@ -37,40 +44,27 @@ export class Visualizer {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     
-    // Create FFT texture
+    // Create FFT texture (512x1 R8 format)
     this.fftTexture = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.fftTexture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // Allocate R8 texture (WebGL2 supports gl.R8 + gl.RED)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 512, 1, 0, gl.RED, gl.UNSIGNED_BYTE, null);
     
     // Create feedback buffers (ping-pong)
-    for (let i = 0; i < 2; i++) {
-      const fb = gl.createFramebuffer()!;
-      const tex = gl.createTexture()!;
-      
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, canvas.width, canvas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-      
-      this.framebuffers.push(fb);
-      this.fbTextures.push(tex);
-    }
-    
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.createFeedbackBuffers();
     
     // Create quad
     const vertices = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    this.vertexBuffer = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vertexBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    
+    // Create copy program for blitting FBO to screen
+    this.createCopyProgram();
     
     // Load first preset
     this.loadPreset(builtInPresets[0]);
@@ -105,6 +99,106 @@ export class Visualizer {
         this.setAutoSwitch(!this.autoSwitch);
       }
     });
+    
+    // Debug API if ?debug in URL
+    if (typeof window !== 'undefined' && window.location.search.includes('debug')) {
+      this.exposeDebugAPI();
+    }
+  }
+  
+  private createFeedbackBuffers(): void {
+    const gl = this.gl!;
+    
+    for (let i = 0; i < 2; i++) {
+      const fb = gl.createFramebuffer()!;
+      const tex = gl.createTexture()!;
+      
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.canvas!.width, this.canvas!.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      
+      this.framebuffers.push(fb);
+      this.fbTextures.push(tex);
+    }
+    
+    // Clear both feedback buffers
+    for (let i = 0; i < 2; i++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffers[i]);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  
+  private createCopyProgram(): void {
+    const gl = this.gl!;
+    
+    const vertSrc = `#version 300 es
+      in vec2 position;
+      out vec2 vUv;
+      void main() {
+        vUv = position * 0.5 + 0.5;
+        gl_Position = vec4(position, 0.0, 1.0);
+      }
+    `;
+    
+    const fragSrc = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+      uniform sampler2D uTex;
+      void main() {
+        fragColor = texture(uTex, vUv);
+      }
+    `;
+    
+    const vertShader = this.compileShader(gl.VERTEX_SHADER, vertSrc);
+    const fragShader = this.compileShader(gl.FRAGMENT_SHADER, fragSrc);
+    
+    if (!vertShader || !fragShader) {
+      throw new Error('Failed to compile copy program shaders');
+    }
+    
+    this.copyProgram = gl.createProgram()!;
+    gl.attachShader(this.copyProgram, vertShader);
+    gl.attachShader(this.copyProgram, fragShader);
+    gl.linkProgram(this.copyProgram);
+    
+    if (!gl.getProgramParameter(this.copyProgram, gl.LINK_STATUS)) {
+      throw new Error('Failed to link copy program: ' + gl.getProgramInfoLog(this.copyProgram));
+    }
+  }
+  
+  private exposeDebugAPI(): void {
+    const api = {
+      presetCount: builtInPresets.length,
+      presetNames: builtInPresets.map(p => p.name),
+      setPreset: (index: number) => {
+        if (index >= 0 && index < builtInPresets.length) {
+          this.presetIndex = index;
+          this.loadPreset(builtInPresets[index]);
+        }
+      },
+      nextPreset: () => this.nextPreset(),
+      setSyntheticAudio: (enabled: boolean) => {
+        this.syntheticAudioEnabled = enabled;
+      },
+      summon: (prompt: string) => {
+        // Stub for stage B - will wire to summoner
+        console.log('Summon stub called with prompt:', prompt);
+        alert('Summon API will be wired in stage B');
+      }
+    };
+    
+    (window as any).__reanimamp = api;
+    console.log('Debug API exposed: window.__reanimamp', api);
   }
 
   private resize(): void {
@@ -114,11 +208,19 @@ export class Visualizer {
     this.canvas.height = window.innerHeight;
     this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     
-    // Resize feedback textures
-    for (const tex of this.fbTextures) {
+    // Recreate feedback textures at new size and clear them
+    for (let i = 0; i < this.fbTextures.length; i++) {
+      const tex = this.fbTextures[i];
       this.gl.bindTexture(this.gl.TEXTURE_2D, tex);
       this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, this.canvas.width, this.canvas.height, 0, this.gl.RGBA, this.gl.UNSIGNED_BYTE, null);
+      
+      // Clear the FBO
+      this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.framebuffers[i]);
+      this.gl.clearColor(0, 0, 0, 1);
+      this.gl.clear(this.gl.COLOR_BUFFER_BIT);
     }
+    
+    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
   }
 
   loadPreset(preset: Preset): boolean {
@@ -157,13 +259,21 @@ export class Visualizer {
       return false;
     }
     
-    // Success - replace current program
+    // Success - replace current program and cache uniform locations
     if (this.program) {
       this.gl.deleteProgram(this.program);
     }
     
     this.program = program;
     this.currentPreset = preset;
+    
+    // Cache uniform locations
+    this.uniformLocations.clear();
+    this.gl.useProgram(this.program);
+    const uniformNames = ['uTime', 'uRes', 'uFFT', 'uBass', 'uMid', 'uTreb', 'uBeat', 'uPrev'];
+    for (const name of uniformNames) {
+      this.uniformLocations.set(name, this.gl.getUniformLocation(this.program, name));
+    }
     
     return true;
   }
@@ -218,23 +328,22 @@ export class Visualizer {
   }
 
   render(): void {
-    if (!this.gl || !this.program || !this.engine) return;
+    if (!this.gl || !this.program || !this.copyProgram || !this.engine) return;
     
     const gl = this.gl;
     
+    // Get audio data (real or synthetic)
+    const { fft, bands, beat } = this.getAudioData();
+    
+    // Map FFT to log scale with temporal smoothing
+    const sampleRate = (this.engine as any).context?.sampleRate || 44100;
+    const logFFT = mapFFTLogScale(fft, sampleRate, 512, 30, 16000);
+    const smoothedFFT = smoothFFT(logFFT, this.prevFFT, 0.3);
+    this.prevFFT = smoothedFFT;
+    
     // Update FFT texture
-    const fft = this.engine.getFFT();
-    const fftNormalized = new Uint8Array(512);
-    for (let i = 0; i < 512; i++) {
-      fftNormalized[i] = Math.floor(Math.max(0, Math.min(255, (fft[i] + 100) * 2.55)));
-    }
-    
-    gl.bindTexture(gl.TEXTURE_2D, this.fftTexture as WebGLTexture | null);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 512, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, fftNormalized);
-    
-    // Get audio bands
-    const bands = this.engine.getBands();
-    const beat = this.engine.getBeat();
+    gl.bindTexture(gl.TEXTURE_2D, this.fftTexture!);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 512, 1, 0, gl.RED, gl.UNSIGNED_BYTE, smoothedFFT);
     
     // Auto-switch on beat
     if (this.autoSwitch && beat && !this.lastBeat) {
@@ -242,7 +351,7 @@ export class Visualizer {
     }
     this.lastBeat = beat;
     
-    // Render to feedback buffer
+    // STEP 1: Render preset to FBO(current), sampling uPrev=FBO(other)
     const currentFB = this.framebuffers[this.fbIndex];
     const prevTex = this.fbTextures[1 - this.fbIndex];
     
@@ -251,48 +360,113 @@ export class Visualizer {
     
     gl.useProgram(this.program);
     
-    // Set uniforms
-    const uTime = gl.getUniformLocation(this.program, 'uTime');
-    const uRes = gl.getUniformLocation(this.program, 'uRes');
-    const uFFT = gl.getUniformLocation(this.program, 'uFFT');
-    const uBass = gl.getUniformLocation(this.program, 'uBass');
-    const uMid = gl.getUniformLocation(this.program, 'uMid');
-    const uTreb = gl.getUniformLocation(this.program, 'uTreb');
-    const uBeat = gl.getUniformLocation(this.program, 'uBeat');
-    const uPrev = gl.getUniformLocation(this.program, 'uPrev');
+    // Bind vertex buffer
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vertexBuffer!);
+    const position = gl.getAttribLocation(this.program, 'position');
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
     
-    gl.uniform1f(uTime, (Date.now() - this.startTime) / 1000);
-    gl.uniform2f(uRes, this.canvas!.width, this.canvas!.height);
-    gl.uniform1f(uBass, bands.bass);
-    gl.uniform1f(uMid, bands.mid);
-    gl.uniform1f(uTreb, bands.treble);
-    gl.uniform1f(uBeat, beat ? 1.0 : 0.0);
+    // Set uniforms using cached locations
+    const uTime = this.uniformLocations.get('uTime');
+    const uRes = this.uniformLocations.get('uRes');
+    const uFFT = this.uniformLocations.get('uFFT');
+    const uBass = this.uniformLocations.get('uBass');
+    const uMid = this.uniformLocations.get('uMid');
+    const uTreb = this.uniformLocations.get('uTreb');
+    const uBeat = this.uniformLocations.get('uBeat');
+    const uPrev = this.uniformLocations.get('uPrev');
+    
+    if (uTime) gl.uniform1f(uTime, (Date.now() - this.startTime) / 1000);
+    if (uRes) gl.uniform2f(uRes, this.canvas!.width, this.canvas!.height);
+    if (uBass) gl.uniform1f(uBass, bands.bass);
+    if (uMid) gl.uniform1f(uMid, bands.mid);
+    if (uTreb) gl.uniform1f(uTreb, bands.treble);
+    if (uBeat) gl.uniform1f(uBeat, beat ? 1.0 : 0.0);
     
     // Bind textures
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.fftTexture!);
-    gl.uniform1i(uFFT, 0);
+    if (uFFT) gl.uniform1i(uFFT, 0);
     
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, prevTex as WebGLTexture | null);
-    gl.uniform1i(uPrev, 1);
+    gl.bindTexture(gl.TEXTURE_2D, prevTex);
+    if (uPrev) gl.uniform1i(uPrev, 1);
     
-    // Draw
-    const position = gl.getAttribLocation(this.program, 'position');
-    gl.enableVertexAttribArray(position);
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+    // Draw preset to FBO
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     
-    // Render to screen
+    // STEP 2: Blit FBO(current) to screen using copy program
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas!.width, this.canvas!.height);
     
+    gl.useProgram(this.copyProgram);
+    
+    const copyPosition = gl.getAttribLocation(this.copyProgram, 'position');
+    gl.enableVertexAttribArray(copyPosition);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vertexBuffer!);
+    gl.vertexAttribPointer(copyPosition, 2, gl.FLOAT, false, 0, 0);
+    
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.fbTextures[this.fbIndex] as WebGLTexture | null);
+    gl.bindTexture(gl.TEXTURE_2D, this.fbTextures[this.fbIndex]);
+    const uTex = gl.getUniformLocation(this.copyProgram, 'uTex');
+    if (uTex) gl.uniform1i(uTex, 0);
+    
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     
-    // Swap buffers
+    // STEP 3: Swap buffers
     this.fbIndex = 1 - this.fbIndex;
+  }
+  
+  private getAudioData(): { fft: Float32Array; bands: { bass: number; mid: number; treble: number }; beat: boolean } {
+    if (this.syntheticAudioEnabled) {
+      // Generate deterministic synthetic audio for headless testing
+      const t = (Date.now() - this.startTime) / 1000;
+      const fft = new Float32Array(512);
+      
+      // Several moving peaks across the log range
+      const peaks = [
+        { hz: 60, amp: -30 + Math.sin(t * 2) * 10 },   // Bass pulse
+        { hz: 200, amp: -40 + Math.sin(t * 1.5) * 8 },
+        { hz: 800, amp: -45 + Math.sin(t * 3) * 6 },
+        { hz: 2000, amp: -50 + Math.sin(t * 2.5) * 5 },
+        { hz: 5000, amp: -55 + Math.sin(t * 4) * 4 },
+        { hz: 10000, amp: -60 + Math.sin(t * 3.5) * 3 }
+      ];
+      
+      const sampleRate = 44100;
+      const nyquist = sampleRate / 2;
+      const hzPerBin = nyquist / 512;
+      
+      // Fill with noise floor
+      for (let i = 0; i < 512; i++) {
+        fft[i] = -80 + Math.random() * 5;
+      }
+      
+      // Add peaks
+      for (const peak of peaks) {
+        const bin = Math.floor(peak.hz / hzPerBin);
+        const width = 5;
+        for (let i = Math.max(0, bin - width); i < Math.min(512, bin + width); i++) {
+          const dist = Math.abs(i - bin);
+          const falloff = Math.max(0, 1 - dist / width);
+          fft[i] = Math.max(fft[i], peak.amp * falloff);
+        }
+      }
+      
+      const bass = Math.max(0, Math.min(1, (peaks[0].amp + 50) / 50));
+      const mid = Math.max(0, Math.min(1, (peaks[2].amp + 55) / 50));
+      const treble = Math.max(0, Math.min(1, (peaks[4].amp + 65) / 50));
+      const beat = Math.floor(t * 2) % 2 === 0 && (t * 2) % 1 < 0.1; // Periodic beat
+      
+      return { fft, bands: { bass, mid, treble }, beat };
+    } else {
+      // Real audio data
+      return {
+        fft: this.engine!.getFFT(),
+        bands: this.engine!.getBands(),
+        beat: this.engine!.getBeat()
+      };
+    }
   }
 
   destroy(): void {

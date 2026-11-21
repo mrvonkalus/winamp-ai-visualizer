@@ -1,0 +1,11 @@
+# Tasks (draft order, ~16 days)
+- [ ] Scaffold Vite+TS, MIT license, commit /.kiro, deploy hello-world URL
+- [ ] Audio playback + playlist + EQ
+- [ ] Classic player UI + default Edge skin
+- [ ] WebGL renderer + 6 built-in presets + beat detection
+- [ ] Preset/skin schemas + property tests (fast-check)
+- [ ] Summon endpoint + GLSL compile guard + fallback
+- [ ] Export/import skin+preset JSON
+- [ ] Polish, perf pass, README + Kiro write-up
+- [ ] <3 min demo video with Ars Goetia track, YouTube public
+- [ ] Devpost submission (Ars Goetia Productions LLC) before Dec 4, 2 PM PT

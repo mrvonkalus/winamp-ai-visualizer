@@ -38,52 +38,13 @@ export class SummonerUI {
     const btn = this.element!.querySelector('.summoner-btn') as HTMLButtonElement;
     const status = this.element!.querySelector('.summoner-status') as HTMLElement;
     
-    const summon = async () => {
-      const prompt = input.value.trim();
-      if (!prompt) return;
-      
-      btn.disabled = true;
-      status.textContent = '⏳ Summoning...';
-      status.className = 'summoner-status loading';
-      
-      try {
-        let result: SummonResult;
-        
-        if (this.handler) {
-          result = await this.handler(prompt);
-        } else {
-          // Fallback to offline
-          result = offlineSummon(prompt);
-        }
-        
-        if (!validateSummonResult(result)) {
-          throw new Error('Invalid result format');
-        }
-        
-        status.textContent = '✨ Summoned!';
-        status.className = 'summoner-status success';
-        
-        // Dispatch event with result
-        const event = new CustomEvent('summon', { detail: result });
-        this.element!.dispatchEvent(event);
-        
-      } catch (err) {
-        console.error('Summon error:', err);
-        status.textContent = '❌ Summon failed: ' + (err as Error).message;
-        status.className = 'summoner-status error';
-      } finally {
-        btn.disabled = false;
-        setTimeout(() => {
-          status.textContent = '';
-          status.className = 'summoner-status';
-        }, 3000);
-      }
-    };
-    
-    btn.addEventListener('click', summon);
+    btn.addEventListener('click', () => {
+      void this.requestSummon(input.value);
+    });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        summon();
+        e.preventDefault();
+        void this.requestSummon(input.value);
       }
     });
     
@@ -132,6 +93,63 @@ export class SummonerUI {
       // Reset input
       importInput.value = '';
     });
+  }
+
+
+  /**
+   * Run the summon flow for a prompt and resolve with the result once the
+   * 'summon' event has been dispatched (skin/preset applied by the app).
+   * Never hangs: failures reject, empty prompts resolve without work.
+   */
+  async requestSummon(prompt: string): Promise<SummonResult | null> {
+    const input = this.element?.querySelector('.summoner-input') as HTMLInputElement | null;
+    const btn = this.element?.querySelector('.summoner-btn') as HTMLButtonElement | null;
+    const status = this.element?.querySelector('.summoner-status') as HTMLElement | null;
+    const text = prompt.trim();
+    if (!this.element || !text) return null;
+
+    if (input) input.value = text;
+    if (btn) btn.disabled = true;
+    if (status) {
+      status.textContent = '⏳ Summoning...';
+      status.className = 'summoner-status loading';
+    }
+
+    try {
+      let result: SummonResult;
+      if (this.handler) {
+        result = await this.handler(text);
+      } else {
+        result = offlineSummon(text);
+      }
+
+      if (!validateSummonResult(result)) {
+        throw new Error('Invalid result format');
+      }
+
+      if (status) {
+        status.textContent = '✨ Summoned: ' + result.preset.name;
+        status.className = 'summoner-status success';
+      }
+
+      this.element.dispatchEvent(new CustomEvent('summon', { detail: result }));
+      return result;
+    } catch (err) {
+      console.error('Summon error:', err);
+      if (status) {
+        status.textContent = '❌ Summon failed: ' + (err as Error).message;
+        status.className = 'summoner-status error';
+      }
+      throw err;
+    } finally {
+      if (btn) btn.disabled = false;
+      setTimeout(() => {
+        if (status) {
+          status.textContent = '';
+          status.className = 'summoner-status';
+        }
+      }, 3000);
+    }
   }
 
   onSummon(handler: SummonHandler): void {

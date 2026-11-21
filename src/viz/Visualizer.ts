@@ -3,6 +3,7 @@ import type { Preset } from './types';
 import { GLSL_HEADER, GLSL_MAIN } from './types';
 import { builtInPresets } from './presets';
 import { mapFFTLogScale, smoothFFT } from '../audio/fftMap';
+import { isTypingTarget } from '../player/keys';
 
 export class Visualizer {
   private canvas?: HTMLCanvasElement;
@@ -92,6 +93,8 @@ export class Visualizer {
     
     // Keyboard controls
     document.addEventListener('keydown', (e) => {
+      if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      
       if (e.key === 'p' || e.key === 'P') {
         this.nextPreset();
       }
@@ -190,10 +193,34 @@ export class Visualizer {
       setSyntheticAudio: (enabled: boolean) => {
         this.syntheticAudioEnabled = enabled;
       },
-      summon: (prompt: string) => {
-        // Stub for stage B - will wire to summoner
-        console.log('Summon stub called with prompt:', prompt);
-        alert('Summon API will be wired in stage B');
+      // App.wireDebugSummon replaces this with SummonerUI.requestSummon.
+      // The fallback never alerts (that blocked headless browsers) and
+      // always settles: it listens on the summoner element (the event does
+      // not bubble) and times out rather than hanging if nothing fires.
+      summon: (prompt: string): Promise<void> => {
+        return new Promise((resolve) => {
+          const root = document.querySelector('.summoner');
+          const input = root?.querySelector('.summoner-input') as HTMLInputElement | null;
+          const btn = root?.querySelector('.summoner-btn') as HTMLButtonElement | null;
+          if (!root || !input || !btn) {
+            console.error('Summoner UI not found');
+            resolve();
+            return;
+          }
+
+          const finish = () => {
+            window.clearTimeout(timer);
+            root.removeEventListener('summon', onSummon);
+            resolve();
+          };
+          const onSummon = () => finish();
+          const timer = window.setTimeout(finish, 8000);
+          root.addEventListener('summon', onSummon, { once: true });
+
+          input.value = prompt;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          btn.click();
+        });
       }
     };
     

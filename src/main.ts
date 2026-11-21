@@ -4,6 +4,7 @@ import { Visualizer } from './viz/Visualizer';
 import { SummonerUI } from './summoner/SummonerUI';
 import type { SummonResult } from './summoner/schemas';
 import { offlineSummon } from './summoner/offline';
+import { isTypingTarget } from './player/keys';
 
 class App {
   private engine!: AudioEngine;
@@ -92,8 +93,18 @@ class App {
       this.visualizer.loadPreset(result.preset);
     });
 
+    // Replace the debug-hook stub/fallback with the real summoner (no alert, no hang).
+    const debugApi = (window as unknown as { __reanimamp?: { summon?: (prompt: string) => Promise<void> } }).__reanimamp;
+    if (debugApi) {
+      debugApi.summon = async (prompt: string) => {
+        await this.summoner.requestSummon(prompt);
+      };
+    }
+
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
+      if (isTypingTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      
       if (e.key === ' ') {
         e.preventDefault();
         if (this.engine.isPlaying) {

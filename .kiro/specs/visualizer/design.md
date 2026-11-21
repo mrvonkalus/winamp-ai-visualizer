@@ -273,7 +273,7 @@ All validators enforce these invariants:
 - `params` (optional): object where:
   - Keys: non-empty strings after trimming, max 50 chars, no dangerous names
   - Values: `[min, max, default]` where:
-    - All are finite numbers (no NaN, Infinity, denormals)
+    - All are finite numbers (no NaN, Infinity; denormals ARE allowed as they are finite)
     - `min < max` (strict inequality)
     - `min <= default <= max`
 
@@ -301,7 +301,9 @@ function isDangerousKey(key: string): boolean {
 }
 
 function isFiniteNumber(n: number): boolean {
-  return typeof n === 'number' && isFinite(n) && Math.abs(n) >= Number.MIN_VALUE;
+  // Number.isFinite checks for finite numbers (not NaN, not Infinity)
+  // Denormals (subnormal numbers) are ALLOWED as they are still finite
+  return Number.isFinite(n);
 }
 
 function validateSkin(obj: unknown): obj is Skin {
@@ -504,9 +506,31 @@ export default defineConfig({
 ## Kiro Integration
 
 ### Agent Hooks
-1. **On file save** (`src/**/*.ts`): Run property tests
-2. **On schema change** (schemas in `src/summoner/schemas.ts`): Update README
-3. **On preset add** (new preset in `src/viz/presets/`): Regenerate preset list
+1. **On file save** (`src/**/*.ts`, `tests/**/*.ts`, `api/**/*.ts`): Run type check and tests
+2. **On schema change** (`src/summoner/schemas.ts`): Update design.md schema rules and README docs, adjust property tests
+3. **On preset change** (`src/viz/presets.ts`): Review all presets for GLSL safety (reserved words, unbounded loops, black/saturated output)
+4. **On task execution**: Run build to verify implementation compiles
+
+Hooks use the Kiro v1 JSON format documented at https://kiro.dev/docs/hooks/. Each hook is a separate `.json` file in `.kiro/hooks/` with schema:
+```json
+{
+  "version": "v1",
+  "hooks": [{
+    "name": "Hook name",
+    "description": "What it does",
+    "trigger": "PostFileSave|PostFileCreate|PostTaskExec|...",
+    "matcher": "regex pattern for file paths",
+    "action": {
+      "type": "command|agent",
+      "command": "shell command" || "prompt": "agent instruction"
+    },
+    "timeout": 120,
+    "enabled": true
+  }]
+}
+```
+
+**M2 Note:** Hooks are valid JSON and conform to the v1 schema, but runtime loading by `kiro-cli` was not verified in the non-interactive session. If hooks don't fire, verify trigger spelling (PascalCase), matcher regex, and action type.
 
 ### Steering Documents
 - `product.md`: Product vision, audience, hackathon requirements

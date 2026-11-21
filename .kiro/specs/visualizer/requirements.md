@@ -158,3 +158,65 @@ THE SYSTEM SHALL include property-based tests for preset parameters and skin sch
 20.2. fast-check tests verify generated skin JSON matches schema
 20.3. Tests run via `npm test` and pass
 20.4. Beat detection logic has unit tests
+
+## R21: M2 Stage A - FFT Log-Scale Mapping
+THE SYSTEM SHALL map linear FFT bins to log-spaced frequencies for better music visualization.
+**Acceptance Criteria (M2A):**
+21.1. Pure mapFFTLogScale function in src/audio/fftMap.ts (log-spaced, adaptive dB, handles NaN/Infinity)
+21.2. FFT texture uses R8/RED format (WebGL2) not LUMINANCE
+21.3. Property tests verify output length, 0..255 range, handles invalid input, monotone behavior
+
+## R22: M2 Stage A - Feedback Fix
+THE SYSTEM SHALL properly implement feedback trails for MilkDrop-style effects.
+**Acceptance Criteria (M2A):**
+22.1. Preset renders to FBO(current) sampling uPrev=FBO(other)
+22.2. Separate copy program blits FBO(current) to screen
+22.3. Buffers swap after each frame
+22.4. Uniform locations cached on preset load
+22.5. Resize recreates FBO textures and clears them
+
+## R23: M2 Stage A - Improved Presets
+THE SYSTEM SHALL ship 6 presets that are clearly visible and animated.
+**Acceptance Criteria (M2A):**
+23.1. ALL six presets (Waves, Tunnel, Plasma, Particles, Matrix, Spiral) rewritten
+23.2. Each has idle motion baseline (visible even in silence)
+23.3. Each reacts to audio (FFT, bass/mid/treble, beat)
+23.4. None renders pure black or saturated white
+23.5. No GLSL reserved words used as variable names
+23.6. Spiral properly uses uPrev for trails
+
+## R24: M2 Stage A - Debug API
+THE SYSTEM SHALL expose debug controls when ?debug is in URL.
+**Acceptance Criteria (M2A):**
+24.1. window.__reanimamp exposed with presetCount, presetNames, setPreset, nextPreset
+24.2. setSyntheticAudio(boolean) enables deterministic synthetic spectrum
+24.3. Synthetic audio has moving peaks across log range, pulsing bass, periodic beat
+24.4. summon(prompt) stub present for stage B wiring
+
+## R25: M2 Stage A - LED Timer Fix
+THE SYSTEM SHALL track elapsed time for all audio sources including tone/mic.
+**Acceptance Criteria (M2A):**
+25.1. AudioContext.currentTime delta minus paused time tracked for tone/mic
+25.2. LED updates from requestAnimationFrame loop (not just 'timeupdate')
+25.3. formatTime helper function (MM:SS, HH:MM:SS, --:-- for NaN/Infinity)
+25.4. Seek slider disabled for infinite duration sources
+25.5. Property tests verify formatTime never throws and matches expected format
+
+## R26: M2 Stage A - Kiro Hooks
+THE SYSTEM SHALL use valid Kiro hook format (v1 JSON).
+**Acceptance Criteria (M2A):**
+26.1. Old .kiro/hooks/*.hook files deleted
+26.2. typecheck-and-test-on-save.json (PostFileSave, command)
+26.3. schema-docs-sync.json (PostFileSave on schemas.ts, agent)
+26.4. shader-safety-review.json (PostFileSave on presets.ts, agent)
+26.5. spec-task-verify.json (PostTaskExec, npm run build)
+
+## R27: M2 Stage A - Schema & Property Test Quality
+THE SYSTEM SHALL have real property tests that call validators with positive and negative cases.
+**Acceptance Criteria (M2A):**
+27.1. Validators use Number.isFinite (denormals allowed)
+27.2. Design.md documents denormal policy
+27.3. Property tests call real validators with VALID generated inputs (positive tests)
+27.4. Property tests call validators with MUTATED/INVALID inputs (negative tests: min>=max, NaN, default outside range, wrong tuple length, non-number entries, blank names, short glsl, dangerous keys via defineProperty, non-string spectrum entries)
+27.5. JSON round-trip and determinism properties for offlineSummon
+27.6. No tautological tests (generators that only produce valid output then check their own invariants)

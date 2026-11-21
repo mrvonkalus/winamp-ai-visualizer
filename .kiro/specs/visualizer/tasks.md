@@ -104,6 +104,33 @@
 - [x] 10.1 Create .kiro/hooks/test-on-save.kiro.hook (run tests on src/**/*.ts save) (R20)
 - [x] 10.2 Create .kiro/hooks/update-readme.kiro.hook (update README on schema change) (R17)
 
+## Milestone 2: Stage A - Fixes & Enhancements
+- [x] 11.1 Create src/audio/fftMap.ts with pure mapFFTLogScale function (log-spaced, adaptive dB, handles NaN/Infinity)
+- [x] 11.2 Update Visualizer to use R8/RED format for FFT texture (WebGL2)
+- [x] 11.3 Fix feedback bug: separate copy program, proper FBO->screen blit, swap buffers correctly
+- [x] 11.4 Cache uniform locations on preset load for performance
+- [x] 11.5 Rewrite ALL six presets (Waves, Tunnel, Plasma, Particles, Matrix, Spiral) for visibility
+- [x] 11.6 Ensure each preset has idle motion baseline + audio reactivity + no pure black/white
+- [x] 11.7 Add debug API (?debug URL param): window.__reanimamp with preset controls + setSyntheticAudio
+- [x] 11.8 Implement synthetic audio generator for deterministic headless testing
+- [x] 11.9 Create src/player/formatTime.ts pure function (MM:SS, HH:MM:SS, --:-- for NaN/Infinity)
+- [x] 11.10 Track elapsed time for tone/mic sources (AudioContext.currentTime delta minus paused time)
+- [x] 11.11 Update LED from requestAnimationFrame loop (not just 'timeupdate' event)
+- [x] 11.12 Disable seek slider for infinite duration sources (tone/mic)
+- [x] 11.13 Delete old .kiro/hooks/*.hook files (invalid format)
+- [x] 11.14 Create typecheck-and-test-on-save.json hook (PostFileSave, command)
+- [x] 11.15 Create schema-docs-sync.json hook (PostFileSave on schemas.ts, agent)
+- [x] 11.16 Create shader-safety-review.json hook (PostFileSave on presets.ts, agent)
+- [x] 11.17 Create spec-task-verify.json hook (PostTaskExec, npm run build)
+- [x] 11.18 Fix schemas.ts: use Number.isFinite, denormals ARE allowed (finite is enough)
+- [x] 11.19 Update design.md to document denormal policy (allowed, not rejected)
+- [x] 11.20 Rewrite property tests to call real validators with VALID inputs (positive tests)
+- [x] 11.21 Add property tests for MUTATED/INVALID inputs (negative tests: min>=max, NaN, etc.)
+- [x] 11.22 Add JSON round-trip property test for offlineSummon
+- [x] 11.23 Add determinism property test for offlineSummon (same input => same output)
+- [x] 11.24 Add property tests for mapFFTLogScale (length, range, handles NaN/Infinity, monotone)
+- [x] 11.25 Add property tests for formatTime (never throws, matches regex, correct formats)
+
 ## Milestone 2: Deployment & Demo (Future)
 - [ ] Deploy to Vercel/Netlify with serverless function
 - [ ] Create demo video (<3 min) with Ars Goetia music

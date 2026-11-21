@@ -5,13 +5,18 @@ interface SummonRequest {
   prompt: string;
 }
 
+const rateLimits = new Map<string, { count: number; reset: number }>();
+
 export default async function handler(req: Request): Promise<Response> {
   // CORS headers
   const headers = {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type'
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Permissions-Policy': 'microphone=(self)',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin'
   };
 
   if (req.method === 'OPTIONS') {
@@ -26,12 +31,48 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   try {
+    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown';
+    
+    // Rate limit: 10 per minute per IP
+    const now = Date.now();
+    const limit = rateLimits.get(ip);
+    if (limit) {
+      if (now < limit.reset) {
+        if (limit.count >= 10) {
+          return new Response(
+            JSON.stringify({ error: 'Rate limit exceeded' }),
+            { status: 429, headers }
+          );
+        }
+        limit.count++;
+      } else {
+        rateLimits.set(ip, { count: 1, reset: now + 60000 });
+      }
+    } else {
+      rateLimits.set(ip, { count: 1, reset: now + 60000 });
+    }
+
+    const contentLength = req.headers.get('content-length');
+    if (contentLength && parseInt(contentLength, 10) > 2048) {
+      return new Response(
+        JSON.stringify({ error: 'Request too large' }),
+        { status: 413, headers }
+      );
+    }
+
     const body: SummonRequest = await req.json();
     const { prompt } = body;
 
     if (!prompt || typeof prompt !== 'string') {
       return new Response(
         JSON.stringify({ error: 'Invalid prompt' }),
+        { status: 400, headers }
+      );
+    }
+
+    if (prompt.length > 200) {
+      return new Response(
+        JSON.stringify({ error: 'Prompt too long' }),
         { status: 400, headers }
       );
     }
@@ -58,10 +99,7 @@ export default async function handler(req: Request): Promise<Response> {
 
     // Validate result
     if (!validateSummonResult(result)) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid generation result' }),
-        { status: 500, headers }
-      );
+      result = offlineSummon(prompt);
     }
 
     return new Response(JSON.stringify(result), { status: 200, headers });

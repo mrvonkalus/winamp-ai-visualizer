@@ -1,8 +1,10 @@
 .summoner {
   position: fixed;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 20px;
+  right: 20px;
+  left: auto;
+  bottom: auto;
+  transform: none;
   z-index: 100;
 }
 
@@ -12,7 +14,8 @@
   padding: 16px;
   font-family: var(--skin-font);
   color: var(--skin-text);
-  min-width: 400px;
+  min-width: 260px;
+  max-width: 300px;
 }
 
 .summoner-content h2 {

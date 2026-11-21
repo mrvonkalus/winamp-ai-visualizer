@@ -198,14 +198,15 @@ input[type="range"]::-moz-range-thumb {
 /* EQ Window */
 .player-eq {
   position: fixed;
-  top: 20px;
-  left: 320px;
-  width: 300px;
+  top: 268px;
+  left: 20px;
+  width: 275px;
   background: var(--skin-background);
   border: 2px solid var(--skin-primary);
   font-family: var(--skin-font);
   color: var(--skin-text);
   z-index: 100;
+  display: block;
 }
 
 .eq-header {
@@ -273,10 +274,10 @@ input[type="range"]::-moz-range-thumb {
 /* Playlist Window */
 .player-playlist {
   position: fixed;
-  top: 20px;
-  left: 640px;
-  width: 300px;
-  height: 400px;
+  top: 416px;
+  left: 20px;
+  width: 275px;
+  height: 300px;
   background: var(--skin-background);
   border: 2px solid var(--skin-primary);
   font-family: var(--skin-font);

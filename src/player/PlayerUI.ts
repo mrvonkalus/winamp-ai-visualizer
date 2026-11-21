@@ -85,7 +85,6 @@ export class PlayerUI {
   private createEQWindow(): void {
     const eq = document.createElement('div');
     eq.className = 'player-eq';
-    eq.style.display = 'none';
     
     const frequencies = ['60', '170', '310', '600', '1k', '3k', '6k', '12k', '14k', '16k'];
     const sliders = frequencies.map((freq, i) => `
@@ -110,7 +109,6 @@ export class PlayerUI {
   private createPlaylistWindow(): void {
     const pl = document.createElement('div');
     pl.className = 'player-playlist';
-    pl.style.display = 'none';
     
     pl.innerHTML = `
       <div class="playlist-header">
@@ -253,15 +251,19 @@ export class PlayerUI {
     });
   }
 
+  private isHidden(el: HTMLElement): boolean {
+    return el.style.display === 'none' || getComputedStyle(el).display === 'none';
+  }
+
   private toggleEQ(): void {
     if (this.eqWindow) {
-      this.eqWindow.style.display = this.eqWindow.style.display === 'none' ? 'block' : 'none';
+      this.eqWindow.style.display = this.isHidden(this.eqWindow) ? 'block' : 'none';
     }
   }
 
   private togglePlaylist(): void {
     if (this.playlistWindow) {
-      this.playlistWindow.style.display = this.playlistWindow.style.display === 'none' ? 'block' : 'none';
+      this.playlistWindow.style.display = this.isHidden(this.playlistWindow) ? 'flex' : 'none';
     }
   }
 

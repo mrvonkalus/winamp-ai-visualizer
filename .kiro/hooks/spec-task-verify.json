@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Spec task verification build",
+      "description": "Run build after task execution to verify implementation compiles",
+      "trigger": "PostTaskExec",
+      "matcher": ".*",
+      "action": {
+        "type": "command",
+        "command": "npm run build"
+      },
+      "timeout": 120,
+      "enabled": true
+    }
+  ]
+}

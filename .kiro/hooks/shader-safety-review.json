@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Shader safety review",
+      "description": "Re-check all presets for GLSL reserved words, unbounded loops, and black/saturated output when presets are modified",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)src/viz/presets\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "The presets in src/viz/presets.ts were just modified. Review ALL presets for: (1) GLSL reserved words used as variable names (e.g. 'char', 'if', 'for', 'while', 'switch', etc.), (2) unbounded loops that could hang the GPU, (3) presets that would render pure black or saturated white without audio. Report any issues found and suggest fixes."
+      },
+      "timeout": 120,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Schema docs sync",
+      "description": "Update design.md schema rules and README schema docs when schemas change, and add/adjust property tests",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)src/summoner/schemas\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "The schemas in src/summoner/schemas.ts were just modified. Update .kiro/specs/visualizer/design.md schema validation rules to match the current implementation. Update the README schema documentation if present. Review tests/property.test.ts and add or adjust property tests to cover the schema changes, ensuring validators are actually called and negative cases are tested."
+      },
+      "timeout": 120,
+      "enabled": true
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import type { SummonResult } from './schemas';
 import { validateSummonResult } from './schemas';
 import { offlineSummon } from './offline';
+import { makeDraggable } from '../player/drag';
 import './summoner.css';
 
 export type SummonHandler = (prompt: string) => Promise<SummonResult>;
@@ -8,16 +9,20 @@ export type SummonHandler = (prompt: string) => Promise<SummonResult>;
 export class SummonerUI {
   private element?: HTMLElement;
   private handler?: SummonHandler;
+  private dragCleanup?: () => void;
 
   init(container: HTMLElement): void {
     
     const summoner = document.createElement('div');
     summoner.className = 'summoner';
     summoner.innerHTML = `
+      <div class="summoner-header">
+        <span>🔮 Summon</span>
+      </div>
       <div class="summoner-content">
-        <h2>🔮 Summon a Skin & Preset</h2>
         <input type="text" class="summoner-input" placeholder="e.g., green code rain, Edge cover" />
         <button class="summoner-btn">Summon</button>
+        <button class="undo-btn" style="display:none">Undo</button>
         <div class="summoner-status"></div>
         <div class="summoner-export">
           <button class="export-btn">Export Current</button>
@@ -31,11 +36,20 @@ export class SummonerUI {
     this.element = summoner;
     
     this.bindEvents();
+    this.setupDragging();
+  }
+
+  private setupDragging(): void {
+    const header = this.element?.querySelector('.summoner-header') as HTMLElement;
+    if (header && this.element) {
+      this.dragCleanup = makeDraggable(this.element, header);
+    }
   }
 
   private bindEvents(): void {
     const input = this.element!.querySelector('.summoner-input') as HTMLInputElement;
     const btn = this.element!.querySelector('.summoner-btn') as HTMLButtonElement;
+    const undoBtn = this.element!.querySelector('.undo-btn') as HTMLButtonElement;
     const status = this.element!.querySelector('.summoner-status') as HTMLElement;
     
     btn.addEventListener('click', () => {
@@ -46,6 +60,11 @@ export class SummonerUI {
         e.preventDefault();
         void this.requestSummon(input.value);
       }
+    });
+
+    undoBtn?.addEventListener('click', () => {
+      this.element!.dispatchEvent(new CustomEvent('undo'));
+      undoBtn.style.display = 'none';
     });
     
     // Export/Import
@@ -132,6 +151,12 @@ export class SummonerUI {
         status.className = 'summoner-status success';
       }
 
+      // Show undo button
+      const undoBtn = this.element.querySelector('.undo-btn') as HTMLButtonElement;
+      if (undoBtn) {
+        undoBtn.style.display = 'block';
+      }
+
       this.element.dispatchEvent(new CustomEvent('summon', { detail: result }));
       return result;
     } catch (err) {
@@ -156,9 +181,15 @@ export class SummonerUI {
     this.handler = handler;
   }
 
-  on(event: 'summon' | 'export' | 'import', handler: (detail?: any) => void): void {
+  on(event: 'summon' | 'export' | 'import' | 'undo', handler: (detail?: any) => void): void {
     this.element?.addEventListener(event, ((e: CustomEvent) => {
       handler(e.detail);
     }) as EventListener);
+  }
+
+  destroy(): void {
+    if (this.dragCleanup) {
+      this.dragCleanup();
+    }
   }
 }

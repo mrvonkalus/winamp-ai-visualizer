@@ -2,6 +2,7 @@ import type { AudioEngine } from '../audio/AudioEngine';
 import type { Skin } from './types';
 import { defaultSkin } from './types';
 import { formatTime } from './formatTime';
+import { makeDraggable } from './drag';
 import './player.css';
 
 export class PlayerUI {
@@ -14,6 +15,7 @@ export class PlayerUI {
   
   private animationFrame?: number;
   private miniSpectrum: HTMLElement[] = [];
+  private dragCleanups: Array<() => void> = [];
 
   init(container: HTMLElement, engine: AudioEngine): void {
     this.container = container;
@@ -25,6 +27,8 @@ export class PlayerUI {
     
     this.applySkin(defaultSkin);
     this.bindEvents();
+    this.setupDragging();
+    this.updatePlaylist(); // show the empty state on first paint
     this.startUpdateLoop();
   }
 
@@ -255,6 +259,26 @@ export class PlayerUI {
     return el.style.display === 'none' || getComputedStyle(el).display === 'none';
   }
 
+  private setupDragging(): void {
+    // Main window
+    const titleBar = this.mainWindow?.querySelector('.title-bar') as HTMLElement;
+    if (titleBar && this.mainWindow) {
+      this.dragCleanups.push(makeDraggable(this.mainWindow, titleBar));
+    }
+
+    // EQ window
+    const eqHeader = this.eqWindow?.querySelector('.eq-header') as HTMLElement;
+    if (eqHeader && this.eqWindow) {
+      this.dragCleanups.push(makeDraggable(this.eqWindow, eqHeader));
+    }
+
+    // Playlist window
+    const plHeader = this.playlistWindow?.querySelector('.playlist-header') as HTMLElement;
+    if (plHeader && this.playlistWindow) {
+      this.dragCleanups.push(makeDraggable(this.playlistWindow, plHeader));
+    }
+  }
+
   private toggleEQ(): void {
     if (this.eqWindow) {
       this.eqWindow.style.display = this.isHidden(this.eqWindow) ? 'block' : 'none';
@@ -298,6 +322,11 @@ export class PlayerUI {
     
     const playlist = this.engine!.playlist;
     const currentIdx = this.engine!.currentTrackIndex;
+    
+    if (playlist.length === 0) {
+      container.innerHTML = '<div class="playlist-empty">No tracks — drop a file or Test Tone</div>';
+      return;
+    }
     
     container.innerHTML = playlist.map((track, i) => {
       const duration = track.duration === Infinity ? '∞' : formatTime(track.duration);
@@ -391,5 +420,6 @@ export class PlayerUI {
     if (this.animationFrame) {
       cancelAnimationFrame(this.animationFrame);
     }
+    this.dragCleanups.forEach(cleanup => cleanup());
   }
 }

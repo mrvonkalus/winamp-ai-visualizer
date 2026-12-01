@@ -1,6 +1,6 @@
 # How we used Kiro: REANIMAMP
 
-> Draft for the Devpost "how you used Kiro" section. Paste-ready, but review before submitting.
+> Devpost "how you used Kiro" section. Live app: https://reanimamp.vercel.app. Source (MIT): https://github.com/mrvonkalus/winamp-ai-visualizer
 
 **REANIMAMP** is a browser-based, Winamp-classic-style music player and WebGL2 visualizer with an AI skin + preset "summoner", brought back from the MilkDrop era for Kiroween 2026 (**Resurrection** category). It was built with the [Kiro](https://kiro.dev) CLI 3.5 (model: Claude Sonnet 4.5), driven headless from specs, with human review between runs.
 
@@ -38,10 +38,16 @@ The suite is now **95 tests in 10 files**. Every test asserts something.
 ## Headless Kiro CLI workflow
 Each milestone was one bounded `kiro-cli chat --no-interactive --model claude-sonnet-4.5` run from a prompt file: ordered tasks, explicit "don't weaken tests" and "no deploy / no push" rules, and "run build + tests once at the end". Between runs a reviewer read the full diff, reran build and tests several times to check for flakiness, took headless-Chrome screenshots, and fixed or reverted what didn't hold up before committing. Kiro did the bulk of the implementation; review caught the cases where green tests didn't mean correct pixels.
 
+## Shipping it (Vercel)
+The app deploys to Vercel from this repo (Vite static build plus a serverless `api/summon.ts`). The first production deploy caught a bug that local tests could not: in an ES-module project the serverless function imported `../src/net/clientIp` without an extension, which Node refuses at runtime, and the bare `(Request) => Response` export did not match Vercel's Node runtime. We fixed the import extension, exported a web-standard `fetch` handler, and made the server answer `501` when no AI key is configured so the browser uses its richer offline summoner. The app never depends on a key.
+
+## Kiro features we used, and ones we did not
+Used: Kiro CLI 3.5 (headless, Claude Sonnet 4.5), specs, steering, agent hooks, and property-based testing (fast-check). Not used: Kiro IDE, Kiro Crew, custom agents, MCP servers or Kiro powers. We would rather say so than pad the list.
+
 ## What we'd do next
 - Connect the serverless summoner to a hosted model so it can write new GLSL (today's offline summoner maps keywords and moods to shader templates deterministically)
 - More built-in presets and a shareable preset gallery (export/import JSON already exists)
 - An in-app skin editor
 - Keyboard-only navigation and better accessibility for the windows
 
-**Category:** Resurrection. **Entrant:** Ars Goetia Productions LLC. No Winamp assets: all CSS, shaders and UI are original, an homage rather than a fork.
+**Category:** Resurrection. **Entrant:** Ars Goetia Productions LLC. All CSS, shaders and UI are original (no assets from the player that inspired it), an homage rather than a fork. Demo audio is a generated test tone.

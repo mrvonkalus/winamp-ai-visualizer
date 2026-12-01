@@ -6,6 +6,8 @@ A browser-based Winamp-classic-style music player and AI-powered visualizer, bro
 
 **Drop in a track, summon a skin and preset with AI, and watch your music come alive.**
 
+**Live app:** https://reanimamp.vercel.app  |  **Demo walkthrough:** https://reanimamp.vercel.app/?demo
+
 ---
 
 ## ✨ Features
@@ -223,10 +225,10 @@ MIT License - see [LICENSE](LICENSE)
 **Submission Deadline:** Friday, December 4, 2:00 PM PT
 
 ### Required Deliverables
-- ⏳ Working public URL (pending deployment)
-- ⏳ Public MIT-licensed repo with `.kiro/` committed (private until submission)
-- ⏳ YouTube demo video (<3 min, using Ars Goetia's own music)
-- ⏳ Write-up of Kiro usage (draft: [docs/devpost-kiro-writeup.md](docs/devpost-kiro-writeup.md))
+- ✅ Working public URL: https://reanimamp.vercel.app
+- ✅ Public MIT-licensed repo with `.kiro/` committed
+- ⏳ YouTube demo video (<3 min, generated test tone only, no copyrighted audio)
+- ✅ Write-up of Kiro usage (draft: [docs/devpost-kiro-writeup.md](docs/devpost-kiro-writeup.md))
 
 ---
 

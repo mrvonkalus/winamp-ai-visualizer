@@ -5,6 +5,7 @@ import { SummonerUI } from './summoner/SummonerUI';
 import type { SummonResult } from './summoner/schemas';
 import { offlineSummon } from './summoner/offline';
 import { isTypingTarget } from './player/keys';
+import { runDemo } from './demo/demo';
 
 class App {
   private engine!: AudioEngine;
@@ -138,6 +139,46 @@ class App {
     console.log('  - P: Next preset');
     console.log('  - A: Toggle auto-switch');
     console.log('  - Drag and drop audio files to play');
+
+    // Check for demo mode
+    this.initDemoMode();
+  }
+
+  private initDemoMode(): void {
+    if (!window.location.search.includes('demo')) return;
+
+    // Create overlay with play button
+    const overlay = document.createElement('div');
+    overlay.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20000;
+      cursor: pointer;
+      font-family: monospace;
+      font-size: 32px;
+      color: #00ff00;
+    `;
+    overlay.textContent = '▶ Click to start demo';
+    document.body.appendChild(overlay);
+
+    overlay.addEventListener('click', () => {
+      document.body.removeChild(overlay);
+
+      runDemo({
+        startTone: () => this.engine.loadTestTone(),
+        setPreset: (index: number) => this.visualizer.setPreset(index),
+        summon: async (prompt: string) => {
+          await this.summoner.requestSummon(prompt);
+        }
+      });
+    });
   }
 }
 

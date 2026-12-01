@@ -329,6 +329,13 @@ export class Visualizer {
     return shader;
   }
 
+  /** Jump to a built-in preset by index (used by ?demo so captions match the screen). */
+  setPreset(index: number): void {
+    if (index < 0 || index >= builtInPresets.length) return;
+    this.presetIndex = index;
+    this.loadPreset(builtInPresets[index]);
+  }
+
   nextPreset(): void {
     this.presetIndex = (this.presetIndex + 1) % builtInPresets.length;
     this.loadPreset(builtInPresets[this.presetIndex]);

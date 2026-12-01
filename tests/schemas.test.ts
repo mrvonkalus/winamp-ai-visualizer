@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { validateSkin, validatePreset, validateSummonResult } from '../src/summoner/schemas';
 import { defaultSkin } from '../src/player/types';
+import { isNearWhite } from '../src/viz/tonemap';
 
 describe('Schema Validation', () => {
   describe('validateSkin', () => {
@@ -191,6 +192,33 @@ describe('Schema Validation', () => {
         preset: { name: 'Test' }
       };
       expect(validateSummonResult(result)).toBe(false);
+    });
+  });
+
+  describe('moodPalettes', () => {
+    it('all highlights are not near-white (spread > 0.15)', async () => {
+      // Import moodPalettes dynamically by reading offline.ts
+      // Since it's not exported, we test via offlineSummon
+      const { offlineSummon } = await import('../src/summoner/offline');
+      const moods = [
+        'hades vault',
+        'ice cathedral',
+        'sunset neon',
+        'matrix code rain',
+        'fire flames',
+        'gold temple',
+        'toxic swamp'
+      ];
+
+      for (const mood of moods) {
+        const result = offlineSummon(mood);
+        const highlight = result.skin.palette.highlight;
+        expect(isNearWhite(highlight, 0.15), `${mood} highlight ${highlight} is too white`).toBe(false);
+        for (const key of ['primary', 'secondary'] as const) {
+          const c = result.skin.palette[key];
+          expect(isNearWhite(c, 0.15), `${mood} ${key} ${c} is too white`).toBe(false);
+        }
+      }
     });
   });
 });

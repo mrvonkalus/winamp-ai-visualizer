@@ -30,6 +30,9 @@ vec4 fragment(vec2 uv) {
   float glow = pow(0.5 + 0.5 * cos(rings * 6.28), 4.0) * (1.0 + fftVal * 2.0);
   vec3 color = mix(COLOR1, COLOR2, glow) * glow;
   color += COLOR3 * fftVal * 0.3;
+  // Decaying trail: max() never accumulates past the current frame's brightness
+  // (additive feedback saturated every channel to white).
+  color = max(color, texture(uPrev, uv).rgb * 0.82);
   color += vec3(0.05) * (1.0 - r * 0.5);
   return vec4(color, 1.0);
 }`,
@@ -98,6 +101,9 @@ vec4 fragment(vec2 uv) {
   vec3 color = COLOR1 * glow * (1.0 + uBass * 1.5);
   color += COLOR2 * fftVal * 2.0;
   color += COLOR3 * (1.0 - r * 0.3) * 0.2;
+  // Decaying trail: max() never accumulates past the current frame's brightness
+  // (additive feedback saturated every channel to white).
+  color = max(color, texture(uPrev, uv).rgb * 0.82);
   color += vec3(0.04);
   return vec4(color, 1.0);
 }`
@@ -178,8 +184,8 @@ const moodPalettes: Array<{ keys: string[]; palette: MoodPalette }> = [
     keys: ['ice', 'frost', 'frozen', 'snow', 'arctic', 'glacier', 'cathedral', 'winter'],
     palette: {
       primary: '#7ffcff',
-      secondary: '#d7fbff',
-      highlight: '#ffffff',
+      secondary: '#2f7dff',
+      highlight: '#c0f8ff',
       background: '#020814',
       text: '#e8ffff',
       textAlt: '#7ffcff'

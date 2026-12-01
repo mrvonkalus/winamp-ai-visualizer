@@ -47,7 +47,7 @@ describe('offlineSummon', () => {
   it('should theme ice cathedral as cyan/white', () => {
     const result = offlineSummon('ice cathedral');
     expect(result.skin.palette.primary).toBe('#7ffcff');
-    expect(result.skin.palette.highlight).toBe('#ffffff');
+    expect(result.skin.palette.highlight).toBe('#c0f8ff');
   });
 
   it('should theme neon sunset as magenta/orange', () => {

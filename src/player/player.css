@@ -16,6 +16,7 @@
   width: 275px;
   background: var(--skin-background);
   border: 2px solid var(--skin-primary);
+  box-shadow: 2px 2px 0 rgba(255,255,255,0.1) inset, -2px -2px 0 rgba(0,0,0,0.5) inset;
   font-family: var(--skin-font);
   color: var(--skin-text);
   user-select: none;
@@ -23,7 +24,9 @@
 }
 
 .title-bar {
-  background: var(--skin-secondary);
+  background: var(--skin-background);
+  /* dark tint of the skin so bright skin text stays readable on every palette */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--skin-primary) 38%, var(--skin-background)), color-mix(in srgb, var(--skin-secondary) 20%, var(--skin-background)));
   padding: 4px 8px;
   display: flex;
   justify-content: space-between;
@@ -36,6 +39,8 @@
   font-weight: bold;
   font-size: 12px;
   letter-spacing: 1px;
+  color: var(--skin-text);
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
 }
 
 .window-controls button {
@@ -71,6 +76,7 @@
   color: var(--skin-highlight);
   text-align: center;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 8px var(--skin-highlight), 0 0 4px var(--skin-highlight);
 }
 
 .song-title {
@@ -198,11 +204,12 @@ input[type="range"]::-moz-range-thumb {
 /* EQ Window */
 .player-eq {
   position: fixed;
-  top: 268px;
-  left: 20px;
+  top: 20px;
+  left: 310px;
   width: 275px;
   background: var(--skin-background);
   border: 2px solid var(--skin-primary);
+  box-shadow: 2px 2px 0 rgba(255,255,255,0.1) inset, -2px -2px 0 rgba(0,0,0,0.5) inset;
   font-family: var(--skin-font);
   color: var(--skin-text);
   z-index: 100;
@@ -210,11 +217,16 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .eq-header {
-  background: var(--skin-secondary);
+  background: var(--skin-background);
+  /* dark tint of the skin so bright skin text stays readable on every palette */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--skin-primary) 38%, var(--skin-background)), color-mix(in srgb, var(--skin-secondary) 20%, var(--skin-background)));
   padding: 4px 8px;
   display: flex;
   justify-content: space-between;
   border-bottom: 1px solid var(--skin-primary);
+  cursor: move;
+  color: var(--skin-text);
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
 }
 
 .eq-header .btn-close {
@@ -274,12 +286,13 @@ input[type="range"]::-moz-range-thumb {
 /* Playlist Window */
 .player-playlist {
   position: fixed;
-  top: 416px;
+  top: 312px; /* below the 280px main window (20 + 280 + gap) */
   left: 20px;
   width: 275px;
   height: 300px;
   background: var(--skin-background);
   border: 2px solid var(--skin-primary);
+  box-shadow: 2px 2px 0 rgba(255,255,255,0.1) inset, -2px -2px 0 rgba(0,0,0,0.5) inset;
   font-family: var(--skin-font);
   color: var(--skin-text);
   display: flex;
@@ -288,12 +301,17 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .playlist-header {
-  background: var(--skin-secondary);
+  background: var(--skin-background);
+  /* dark tint of the skin so bright skin text stays readable on every palette */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--skin-primary) 38%, var(--skin-background)), color-mix(in srgb, var(--skin-secondary) 20%, var(--skin-background)));
   padding: 4px 8px;
   display: flex;
   justify-content: space-between;
   border-bottom: 1px solid var(--skin-primary);
   flex-shrink: 0;
+  cursor: move;
+  color: var(--skin-text);
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
 }
 
 .playlist-header .btn-close {
@@ -371,4 +389,14 @@ input[type="range"]::-moz-range-thumb {
   background: #ff0000;
   border-color: #ff0000;
   color: #fff;
+}
+
+.playlist-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--skin-text);
+  opacity: 0.7;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-shadow: 0 0 6px var(--skin-primary);
 }

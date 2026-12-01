@@ -6,23 +6,31 @@
   bottom: auto;
   transform: none;
   z-index: 100;
+  background: var(--skin-background);
+  border: 2px solid var(--skin-primary);
+  box-shadow: 2px 2px 0 rgba(255,255,255,0.1) inset, -2px -2px 0 rgba(0,0,0,0.5) inset;
+  font-family: var(--skin-font);
+  color: var(--skin-text);
+}
+
+.summoner-header {
+  background: var(--skin-background);
+  /* dark tint of the skin so bright skin text stays readable on every palette */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--skin-primary) 38%, var(--skin-background)), color-mix(in srgb, var(--skin-secondary) 20%, var(--skin-background)));
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--skin-primary);
+  cursor: move;
+  font-weight: bold;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--skin-text);
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
 }
 
 .summoner-content {
-  background: var(--skin-background);
-  border: 2px solid var(--skin-primary);
-  padding: 16px;
-  font-family: var(--skin-font);
-  color: var(--skin-text);
+  padding: 12px;
   min-width: 260px;
   max-width: 300px;
-}
-
-.summoner-content h2 {
-  margin: 0 0 12px 0;
-  font-size: 14px;
-  text-align: center;
-  color: var(--skin-highlight);
 }
 
 .summoner-input {
@@ -61,6 +69,22 @@
 .summoner-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.undo-btn {
+  width: 100%;
+  background: var(--skin-background);
+  border: 1px solid var(--skin-primary);
+  color: var(--skin-text);
+  padding: 8px;
+  cursor: pointer;
+  font-family: var(--skin-font);
+  font-size: 11px;
+  margin-bottom: 8px;
+}
+
+.undo-btn:hover {
+  background: var(--skin-secondary);
 }
 
 .summoner-status {

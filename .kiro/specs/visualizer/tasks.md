@@ -137,3 +137,41 @@
 - [ ] Upload video to YouTube (public, unlisted OK)
 - [ ] Write Kiro usage write-up in README
 - [ ] Submit to Devpost before Dec 4, 2:00 PM PT
+
+## Milestone 3: Dec 1 Polish Pass
+- [x] 12.1 Create src/viz/tonemap.ts with pure toneMapPreserveHue function
+- [x] 12.2 Tone-map every preset in GLSL_MAIN (before the RGBA8 framebuffer clamps channels) and in the final blit
+- [x] 12.3 Fix ice palette: highlight #c0f8ff (not #ffffff), secondary deep ice blue #2f7dff (not near-white #d7fbff)
+- [x] 12.4 Vortex/rings feedback uses a decaying max(color, prev*0.82) trail; additive feedback saturated to white (verified in headless Chrome: 0% white pixels in the centre for ice cathedral)
+- [x] 12.5 Add fast-check property: toneMap output channels in [0,1]
+- [x] 12.6 Add fast-check property: toneMap preserves hue (non-grey input not pure white)
+- [x] 12.7 Add fast-check property: toneMap preserves channel ordering
+- [x] 12.8 Add fast-check property: toneMap is idempotent
+- [x] 12.9 Add property test: all moodPalettes primary/secondary/highlight not near-white (spread > 0.15)
+- [x] 12.9b Add property: summoned GLSL never uses additive uPrev feedback; GLSL_MAIN always tone-maps
+- [x] 12.10 Create src/player/drag.ts with clampPosition function
+- [x] 12.11 Add makeDraggable function with pointer events (down/move/up, setPointerCapture)
+- [x] 12.12 Add fast-check property: clampPosition keeps rect inside viewport
+- [x] 12.13 Add fast-check property: clampPosition is idempotent
+- [x] 12.14 Add dragging to main player window (.title-bar)
+- [x] 12.15 Add dragging to EQ window (.eq-header)
+- [x] 12.16 Add dragging to playlist window (.playlist-header)
+- [x] 12.17 Add summoner-header div to SummonerUI and make it draggable
+- [x] 12.18 Update CSS: cursor:move on all draggable headers
+- [x] 12.19 Update CSS: 3D borders (inset box-shadow) on all windows
+- [x] 12.20 Update CSS: title bars use a dark tint of the skin (color-mix) so skin text stays readable on every palette
+- [x] 12.21 Update CSS: LED timer/readouts with glow (text-shadow)
+- [x] 12.22 Update CSS: EQ window position (left:310px, not overlapping main)
+- [x] 12.23 Update CSS: Playlist window position (top:312px, below the main window)
+- [x] 12.24 Add playlist empty state: "No tracks — drop a file or Test Tone" (rendered on first paint)
+- [x] 12.25 Add .playlist-empty CSS style (dim LED text)
+- [x] 12.26 Add previousState tracking in main.ts App class
+- [x] 12.27 Save current skin+preset before applying summon result
+- [x] 12.28 Add undo button to SummonerUI (hidden by default)
+- [x] 12.29 Show undo button after successful summon
+- [x] 12.30 Wire undo button to restore previousState
+- [x] 12.31 Add 'undo' event handler in main.ts
+- [x] 12.32 Update summoner.css with undo button styles
+- [x] 12.33 Remove matcher from spec-task-verify.json hook (PostTaskExec)
+- [x] 12.34 Verify all 4 hooks use v1 schema (version, name, trigger, action, timeout, enabled)
+

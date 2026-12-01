@@ -11,6 +11,7 @@ class App {
   private player!: PlayerUI;
   private visualizer!: Visualizer;
   private summoner!: SummonerUI;
+  private previousState?: { skin: any; preset: any };
 
   async init() {
     // Initialize audio engine
@@ -55,6 +56,12 @@ class App {
     this.summoner.on('summon', (result: SummonResult) => {
       console.log('Applying summon result:', result);
 
+      // Save current state for undo
+      this.previousState = {
+        skin: (this.player as any).currentSkin,
+        preset: (this.visualizer as any).currentPreset
+      };
+
       // Apply skin
       this.player.applySkin(result.skin);
 
@@ -91,6 +98,16 @@ class App {
       console.log('Importing:', result);
       this.player.applySkin(result.skin);
       this.visualizer.loadPreset(result.preset);
+    });
+
+    // Handle undo
+    this.summoner.on('undo', () => {
+      if (this.previousState) {
+        console.log('Restoring previous state');
+        this.player.applySkin(this.previousState.skin);
+        this.visualizer.loadPreset(this.previousState.preset);
+        this.previousState = undefined;
+      }
     });
 
     // Replace the debug-hook stub/fallback with the real summoner (no alert, no hang).

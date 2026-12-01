@@ -1,7 +1,7 @@
 // Vercel-style serverless function for AI skin/preset generation
 // Falls back to offline generation when no API key is present
 
-import { clientIpFromHeaders } from '../src/net/clientIp';
+import { clientIpFromHeaders } from '../src/net/clientIp.js';
 
 interface SummonRequest {
   prompt: string;
@@ -9,7 +9,7 @@ interface SummonRequest {
 
 const rateLimits = new Map<string, { count: number; reset: number }>();
 
-export default async function handler(req: Request): Promise<Response> {
+async function handler(req: Request): Promise<Response> {
   // CORS headers
   const headers = {
     'Content-Type': 'application/json',
@@ -113,6 +113,9 @@ export default async function handler(req: Request): Promise<Response> {
     );
   }
 }
+
+// Web-standard fetch handler (Vercel Node.js runtime)
+export default { fetch: handler };
 
 // Placeholder for LLM generation
 async function generateWithLLM(prompt: string): Promise<any> {

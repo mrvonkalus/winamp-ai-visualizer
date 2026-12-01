@@ -11,10 +11,15 @@ A browser-based Winamp-classic-style music player and AI-powered visualizer, bro
 ## ✨ Features
 
 - **Classic Winamp UI**: Fixed-size main window, 10-band EQ, playlist – pure 2000s nostalgia
+- **Draggable Windows**: Main, EQ, playlist and summon windows drag by their title bars and stay clamped to the viewport
 - **WebGL2 Visualizer**: Full-screen shader-based visuals with 6+ built-in presets (Waves, Tunnel, Plasma, Particles, Matrix, Spiral)
+- **Hue-Preserving Tone-Mapping**: No white blow-out on bright colors; presets stay vibrant under high energy
 - **AI Summoner**: Text prompt → instant skin + GLSL preset (with deterministic offline fallback, no API key required)
+- **Undo**: Revert to the previous skin+preset after a summon
+- **Playlist Empty State**: Friendly prompts when no tracks are loaded
 - **Beatmatched Auto-Switch**: Presets change automatically on detected bass drops
 - **Export/Import**: Save and share your favorite skin+preset combos as JSON
+- **Demo Mode**: Automated demo for screen capture (`/?demo`)
 - **Property-Based Testing**: Validated with fast-check for robust schema handling
 - **No Account, No Tracking**: Everything runs client-side; audio never leaves your browser
 
@@ -32,6 +37,8 @@ Open http://localhost:3000 and:
 2. Hit **Space** to play/pause
 3. Press **P** to cycle presets, or **A** to toggle auto-switch
 4. Type a prompt (e.g., "red fire waves") and click **Summon** for a new look
+
+**Demo Mode**: `npm run demo` (or open http://localhost:3000/?demo), click once to start, then the walkthrough runs on its own (~55 s: test tone, every built-in preset, two summons) with no narration. Ready to screen-record.
 
 ---
 
@@ -70,8 +77,12 @@ api/
 tests/
 ├── BeatDetector.test.ts    Unit tests for beat detection
 ├── offline.test.ts         Offline summoner keyword/color extraction
-├── schemas.test.ts         Schema validation unit tests
-└── property.test.ts        Property-based tests (fast-check) for param ranges & schemas
+├── schemas.test.ts         Schema validation unit tests + palettes-not-near-white
+├── property.test.ts        Property-based tests (fast-check) for param ranges & schemas
+├── tonemap.test.ts         Tone-map properties + shader wiring (no additive feedback)
+├── drag.test.ts            Viewport clamp properties
+├── demo.test.ts            ?demo timeline
+├── keys.test.ts / clientIp.test.ts / meta.test.ts   typing guard, rate-limit IP, "every test asserts"
 ```
 
 ### Tech Stack
@@ -146,6 +157,10 @@ npm run test:watch  # Watch mode
 - ✅ Offline summoner (keyword extraction, color mapping, theme detection)
 - ✅ Schema validation (skin, preset, summon result)
 - ✅ **Property-based tests** (fast-check):
+  - Tone-map: range [0,1], hue order preserved, idempotent, not pure white
+  - Drag clamp: windows stay inside viewport, idempotent
+  - Palettes: no near-white colors
+  - Demo timeline: sorted, starts with tone, ends with end, all presets once, two summons, <90s
   - Preset param ranges [min, max, default] always valid
   - Skin palette colors are valid CSS
   - Offline summoner produces valid output for any string
@@ -178,6 +193,18 @@ Those tests were rewritten to call the real validators, including negative prope
 
 That loop — property tests catch a real bug, a sloppy fix weakens the tests, review and mutation testing restore them — is the story for the Kiro write-up.
 
+#### Dec 1 polish pass
+Kiro added:
+- **Tone-mapping** (preserves hue, no white blow-out) with property tests for range, hue order, and idempotency
+- **Draggable, viewport-clamped windows** with property tests for clamp logic
+- **Undo** on summons (restores previous skin + preset)
+- **Playlist empty state** (friendly UI when no tracks)
+- **CSS bevel + LED polish** for the classic Winamp feel
+- **Hook fix**: Kiro's hook loader (4 read / 4 registered) warned that the `PostTaskExec` hook carried a no-op matcher; removed
+- **Demo mode** (`/?demo`): scripted, silent screen-capture walkthrough
+
+Headless Chrome screenshots then showed "ice cathedral" was a white disc: the tone-map was in the final blit, but the RGBA8 feedback framebuffer had already clamped channels, and additive feedback saturated to white. A follow-up moved tone-mapping into every preset's `main()` before the framebuffer write and replaced additive feedback (`uPrev * factor + newColor`) with a decaying max() trail. New properties locked both in: no additive `uPrev` feedback in any summoned shader, and `GLSL_MAIN` always tone-maps. Centre white pixels dropped from 100% to 0%.
+
 ---
 
 ## 📜 License
@@ -196,10 +223,10 @@ MIT License - see [LICENSE](LICENSE)
 **Submission Deadline:** Friday, December 4, 2:00 PM PT
 
 ### Required Deliverables
-- ✅ Working public URL (pending deployment)
-- ✅ Public MIT-licensed repo with `.kiro/` committed
+- ⏳ Working public URL (pending deployment)
+- ⏳ Public MIT-licensed repo with `.kiro/` committed (private until submission)
 - ⏳ YouTube demo video (<3 min, using Ars Goetia's own music)
-- ⏳ Write-up of Kiro usage (this README)
+- ⏳ Write-up of Kiro usage (draft: [docs/devpost-kiro-writeup.md](docs/devpost-kiro-writeup.md))
 
 ---
 

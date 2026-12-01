@@ -175,3 +175,29 @@
 - [x] 12.33 Remove matcher from spec-task-verify.json hook (PostTaskExec)
 - [x] 12.34 Verify all 4 hooks use v1 schema (version, name, trigger, action, timeout, enabled)
 
+## Milestone 4: Demo Package
+- [x] 13.1 Create src/demo/demo.ts with demoTimeline() pure function
+- [x] 13.2 Timeline: start Test Tone, cycle every preset (~6s each), summon "ice cathedral", summon "blood red hades vault", end
+- [x] 13.3 Add runDemo(app hooks) function: executes timeline with setTimeout, shows caption bar, hides cursor
+- [x] 13.4 Trigger demo with ?demo URL param: show "▶ Click to start demo" overlay, then run
+- [x] 13.5 Reuse AudioEngine.loadTestTone, Visualizer.setPreset(index) (captions match the screen), SummonerUI.requestSummon for demo steps
+- [x] 13.6 Create tests/demo.test.ts with timeline validation tests
+- [x] 13.7 Test: timeline is sorted by `at`
+- [x] 13.8 Test: timeline starts with 'tone'
+- [x] 13.9 Test: timeline ends with 'end'
+- [x] 13.10 Test: contains every built-in preset exactly once
+- [x] 13.11 Test: contains exactly two summons
+- [x] 13.12 Test: total duration < 90s
+- [x] 13.13 Add fast-check property: timeline is deterministic
+- [x] 13.14 Add fast-check property: times are monotonically increasing
+- [x] 13.15 Update README Features: add draggable windows, tone-mapping, Undo, playlist empty state, demo mode
+- [x] 13.16 Update README Quick Start: mention `?demo` and port 3000
+- [x] 13.17 Update README Testing: list all property tests (tonemap, drag, palettes, demo)
+- [x] 13.18 Update README Kiro story: add Dec 1 episode (tone-map fix, hook schema, demo)
+- [x] 13.19 Update README deliverables: mark public URL and repo ⏳ (private until submission)
+- [x] 13.20 Create docs/devpost-kiro-writeup.md (paste-ready, ~500-700 words)
+- [x] 13.21 Devpost: How we used Kiro section with Specs/Steering/Hooks/Property-test story/Headless workflow subsections
+- [x] 13.22 Devpost: use facts (Milestone 1 Nov 21, test count after M1 and final, real bug stories, Dec 1 fixes, hook schema)
+- [x] 13.23 Devpost: What we'd do next section
+- [x] 13.24 Update .kiro/specs/visualizer/tasks.md with Milestone 4 list (ticked)
+- [x] 13.25 Run `npm run build` and `npx vitest run` once at the end

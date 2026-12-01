@@ -95,8 +95,12 @@ async function handler(req: Request): Promise<Response> {
       // "Generate a Winamp skin and WebGL shader preset for: {prompt}"
       result = await generateWithLLM(prompt);
     } else {
-      // Use offline deterministic generation
-      result = offlineSummon(prompt);
+      // No AI key configured: tell the client to use its richer in-browser
+      // offline summoner (src/summoner/offline.ts) instead of this fallback.
+      return new Response(
+        JSON.stringify({ error: 'No AI key configured', offline: true }),
+        { status: 501, headers }
+      );
     }
 
     // Validate result

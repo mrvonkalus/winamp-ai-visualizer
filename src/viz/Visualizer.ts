@@ -1,6 +1,7 @@
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { Preset } from './types';
 import { GLSL_HEADER, GLSL_MAIN } from './types';
+import { TONEMAP_GLSL } from './tonemap';
 import { builtInPresets } from './presets';
 import { mapFFTLogScale, smoothFFT } from '../audio/fftMap';
 import { isTypingTarget } from '../player/keys';
@@ -157,8 +158,13 @@ export class Visualizer {
       in vec2 vUv;
       out vec4 fragColor;
       uniform sampler2D uTex;
+      
+      ${TONEMAP_GLSL}
+
       void main() {
-        fragColor = texture(uTex, vUv);
+        vec3 color = texture(uTex, vUv).rgb;
+        color = reanimToneMap(color);
+        fragColor = vec4(color, 1.0);
       }
     `;
     

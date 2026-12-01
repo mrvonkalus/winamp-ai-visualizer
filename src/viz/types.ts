@@ -1,3 +1,5 @@
+import { TONEMAP_GLSL } from './tonemap';
+
 export interface Preset {
   name: string;
   glsl: string;
@@ -21,8 +23,10 @@ out vec4 fragColor;
 `;
 
 export const GLSL_MAIN = `
+${TONEMAP_GLSL}
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
-  fragColor = fragment(uv);
+  vec4 c = fragment(uv);
+  fragColor = vec4(reanimToneMap(c.rgb), c.a);
 }
 `;
